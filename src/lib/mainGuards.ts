@@ -111,6 +111,33 @@ export function isStoreCheckoutStep(store: 'qobuz' | 'beatport', url: string): b
   return parsed.pathname.split('/').some(seg => CHECKOUT_STEP_SEGMENT_RE.test(seg));
 }
 
+/** Purchase-confirmation pages, matched on host + path only (never the query,
+ *  where sort params like `order_by` live). Cart, login and search pages, and
+ *  checkout steps before payment (a "confirm your order" review), are ruled
+ *  out even when their path contains a matching word. The exact success URLs
+ *  aren't pinned down yet ([panel-nav] logs every one), so the words stay
+ *  broad; the arm-on-open window (cartStage.ts) and isStoreCheckoutStep having
+ *  been seen first are what keep stray pages from firing. */
+export function isPurchaseConfirmation(store: 'qobuz' | 'beatport', rawUrl: string): boolean {
+  let host: string;
+  let path: string;
+  try {
+    const u = new URL(rawUrl);
+    host = u.hostname.toLowerCase();
+    path = u.pathname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (/(^|\/)(cart|shopping-cart|basket|login|signin|sign-in|search)(\/|$)/.test(path)) return false;
+  if (/checkout/.test(path) && !/(success|thank|complete|receipt)/.test(path)) return false;
+  if (store === 'qobuz') {
+    return /(^|\.)qobuz\.com$/.test(host)
+      && /(purchase|order|thank|confirm|success|receipt|my-account\/downloads)/.test(path);
+  }
+  return /(^|\.)beatport\.com$/.test(host)
+    && /(order|confirm|thank|success|receipt|downloads|my\/orders)/.test(path);
+}
+
 /** A store's sign-in page: Qobuz's /signin, Beatport's account.beatport.com
  *  or a /login path. A signed-out cart redirects here. */
 export function isStoreSignInUrl(url: string): boolean {

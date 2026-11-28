@@ -737,35 +737,6 @@ html.store-panel-open .buy-drawer-scrim { right: var(--store-panel-width, 0px); 
 .upg-to { color: var(--success); font-weight: 600; }
 
 /* Step 3 */
-.upg-lead { font-size: var(--fs-body); color: var(--text-primary); margin-bottom: var(--space-lg); }
-.upg-substeps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-lg); counter-reset: upg; }
-.upg-substeps > li {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: 36px;
-  counter-increment: upg;
-}
-.upg-substeps > li::before {
-  content: counter(upg, lower-alpha);
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-}
-.upg-substeps strong { font-size: var(--fs-body); color: var(--text-primary); }
-.upg-substeps span { font-size: var(--fs-small); color: var(--text-secondary); }
-.upg-substep-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-sm); }
 #upgrade-download-result { margin-top: var(--space-lg); }
 
 /* Step 4: preflight, files, plan, result */

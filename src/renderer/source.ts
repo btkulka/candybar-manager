@@ -1,10 +1,9 @@
 import type { QobuzCartMatch } from '../lib/qobuzCart';
-import { cartUrl } from '../lib/storeUrls';
 import type {
   CsvPreview, StoreMatch, LibraryMatchedRow, LibraryProbableRow, SourcePlaylistInfo,
   SavedSource, SavedSourceCounts, SavedSourceInput, SavedSourceKind, SourcingFinderSummary, LibraryPickTrack,
 } from '../types';
-import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, formatPriceTotal, isReleaseMatch, requestOpenSettings, navigateTo } from './shared';
+import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, isReleaseMatch, requestOpenSettings, navigateTo } from './shared';
 import { registerFlow, refreshGetMusic, showFlow, showFlowOrPicker, type RailStage } from './getMusic';
 import { gateEmailFieldHtml, fillGateEmailField, commitGateEmail } from './gateEmail';
 import { confirmAction } from './confirmDialog';
@@ -14,12 +13,12 @@ import type { SpotifyItem } from '@btkulka/spotify-client';
 import '@btkulka/spotify-client/search.css';
 import { fillPlaylistCard } from './playlistCard';
 import {
-  type Store, STORE_LABEL, autoSelectable, isOtherVersion, parsePriceDollars, toStoreMatch,
-  addToStoreCarts, isAddingToCart, toastCartOutcome, mergeAdded, uniqueByTrack,
+  type Store, STORE_LABEL, autoSelectable, isOtherVersion, toStoreMatch,
+  addToStoreCarts, isAddingToCart, toastCartOutcome, uniqueByTrack,
   matchPillHtml, qualityHtml, notForSaleReason, notForSalePillHtml, isCompressedOnly, AUTO_SELECT_CONFIDENCE, revealInContent,
-  reconcileWithCart, type CartReconcile,
+  type CartReconcile,
 } from './storeCart';
-import { isStoreCheckoutStep } from '../lib/mainGuards';
+import { createCartStage, cartTotal, type CartStage } from './cartStage';
 import { exportM3u8, exportRekordbox, exportCsv } from './libraryExport';
 import { isArtistHeader, isTitleHeader } from '../lib/csvHeaders';
 import { attachSourcingReview, claudeVerdictHtml, SPINNER_SVG } from './claudeReview';
@@ -76,23 +75,6 @@ const exportCsvBtn = document.getElementById('source-export-csv') as HTMLButtonE
 const cartDrawer = document.getElementById('source-cart-drawer') as HTMLElement;
 const cartScrim = document.getElementById('source-cart-scrim') as HTMLElement;
 const cartCloseBtn = document.getElementById('source-cart-close') as HTMLButtonElement;
-const openQobuzCartBtn = document.getElementById('source-open-qobuz-cart') as HTMLButtonElement;
-const openBeatportCartBtn = document.getElementById('source-open-beatport-cart') as HTMLButtonElement;
-const downloadPurchasesBtn = document.getElementById('source-download-purchases') as HTMLButtonElement;
-const cartDownload = document.getElementById('source-cart-download') as HTMLElement;
-const cartSection = document.getElementById('source-cart-section') as HTMLElement;
-const cartQobuzBlock = document.getElementById('source-cart-qobuz') as HTMLElement;
-const cartQobuzList = document.getElementById('source-cart-qobuz-list') as HTMLDivElement;
-const cartQobuzMeta = document.getElementById('source-cart-qobuz-meta') as HTMLElement;
-const cartQobuzGone = document.getElementById('source-cart-qobuz-gone') as HTMLElement;
-const cartBeatportBlock = document.getElementById('source-cart-beatport') as HTMLElement;
-const cartBeatportList = document.getElementById('source-cart-beatport-list') as HTMLDivElement;
-const cartBeatportMeta = document.getElementById('source-cart-beatport-meta') as HTMLElement;
-const cartBeatportGone = document.getElementById('source-cart-beatport-gone') as HTMLElement;
-const cartDownloadTitle = document.getElementById('source-cart-download-title') as HTMLElement;
-const cartDownloadText = document.getElementById('source-cart-download-text') as HTMLElement;
-const autoCheckoutQobuzBtn = document.getElementById('source-auto-checkout-qobuz') as HTMLButtonElement;
-const autoCheckoutBeatportBtn = document.getElementById('source-auto-checkout-beatport') as HTMLButtonElement;
 
 // Cart-add progress (shown while tracks go into a store cart)
 const cartAddProgress = document.getElementById('source-cart-add-progress') as HTMLElement;
@@ -149,27 +131,9 @@ let selectedQobuzIds: Set<string> = new Set();
 let selectedBeatportIds: Set<string> = new Set();
 /** When true, the next runSearch() merges its results into the list on screen. */
 let appendMode = false;
-/** Tracks put in each store's cart during this session; used for the cart
- *  drawer and to download them once a checkout completes. */
-let lastAddedQobuz: StoreMatch[] = [];
-let lastAddedBeatport: StoreMatch[] = [];
-let downloadFiredQobuz = false;
-let downloadFiredBeatport = false;
-/** When this tab last opened a store's cart (Open cart or Fill in checkout).
- *  The purchase watcher only acts for a store with a recent entry, so a
- *  checkout started from another tab, or a later browse past an order page,
- *  never downloads this tab's list. Saved with the session, like the lists. */
-let checkoutArmedAt: Record<Store, number | null> = { qobuz: null, beatport: null };
-/** How long after opening the cart a purchase still counts as this tab's. */
-const CHECKOUT_WATCH_MS = 3 * 60 * 60 * 1000;
-/** Each store's real cart as last read. Not saved: it's read again when the
- *  drawer opens. Null until read, and after an add the read hasn't seen. */
-let cartChecks: Record<Store, CartReconcile | null> = { qobuz: null, beatport: null };
-let cartChecking = false;
-/** The panel reached checkout proper since this tab opened the cart. A
- *  purchase confirmation only counts after one, so browsing your downloads
- *  page never fires the post-checkout download. */
-const checkoutSeen: Record<Store, boolean> = { qobuz: false, beatport: false };
+/** What this list put in the store carts, with checkout and the downloads
+ *  (cartStage.ts), drawn in the carts drawer. Made in initSource. */
+let cart: CartStage;
 /** True while a check is running: the picker, saved list and add strip stay locked. */
 let searching = false;
 
@@ -210,127 +174,11 @@ const REFRESH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 
 const KIND_LABEL: Record<SourceType, string> = { spotify: 'Spotify', soundcloud: 'SoundCloud', csv: 'Spreadsheet' };
 
-// ========== Cart drawer ==========
-
-function renderCartLines(container: HTMLDivElement, tracks: StoreMatch[]) {
-  container.innerHTML = '';
-  for (const t of tracks) {
-    const line = document.createElement('div');
-    line.className = 'buy-cart-line';
-    const art = t.image
-      ? `<img class="buy-cart-line-art" src="${escapeHtml(t.image)}" alt="" loading="lazy" />`
-      : `<div class="buy-cart-line-art buy-art--placeholder">${NOTE_SVG}</div>`;
-    line.innerHTML = `
-      ${art}
-      <div class="buy-cart-line-text">
-        <span class="buy-cart-line-title">${escapeHtml(t.title)}</span>
-        <span class="buy-cart-line-artist">${escapeHtml(t.artist)}</span>
-      </div>
-      <span class="buy-cart-line-price">${t.price ? escapeHtml(t.price) : '—'}</span>
-    `;
-    const img = line.querySelector<HTMLImageElement>('img.buy-cart-line-art');
-    img?.addEventListener('error', () => {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'buy-cart-line-art buy-art--placeholder';
-      placeholder.innerHTML = NOTE_SVG;
-      img.replaceWith(placeholder);
-    }, { once: true });
-    container.appendChild(line);
-  }
-}
-
-/** Summed price, in the currency the store's own prices are written in. */
-function cartTotal(tracks: StoreMatch[]): string {
-  return formatPriceTotal(tracks.reduce((s, t) => s + parsePriceDollars(t.price), 0), tracks.map(t => t.price));
-}
+// ========== Carts ==========
 
 /** One store's added tracks, split by its real cart once that's been read. */
 function cartView(store: Store): CartReconcile {
-  const list = store === 'qobuz' ? lastAddedQobuz : lastAddedBeatport;
-  const check = cartChecks[store];
-  if (!check) return { inCart: list, gone: [], checked: false, empty: false };
-  const gone = new Set(check.gone.map(m => m.trackId));
-  return { inCart: list.filter(m => !gone.has(m.trackId)), gone: list.filter(m => gone.has(m.trackId)), checked: check.checked, empty: check.empty };
-}
-
-/** Read both stores' carts and redraw what depends on them. */
-async function refreshCartChecks(): Promise<void> {
-  if (cartChecking || lastAddedQobuz.length + lastAddedBeatport.length === 0) return;
-  cartChecking = true;
-  renderCartStage();
-  try {
-    const [q, b] = await Promise.all([
-      reconcileWithCart('qobuz', lastAddedQobuz),
-      reconcileWithCart('beatport', lastAddedBeatport),
-    ]);
-    cartChecks = { qobuz: q, beatport: b };
-  } finally {
-    cartChecking = false;
-    renderCartStage();
-    renderCartHero();
-  }
-}
-
-function renderCartStore(store: Store, els: { block: HTMLElement; meta: HTMLElement; list: HTMLDivElement; gone: HTMLElement; checkout: HTMLButtonElement }) {
-  const remembered = store === 'qobuz' ? lastAddedQobuz : lastAddedBeatport;
-  els.block.style.display = remembered.length > 0 ? '' : 'none';
-  if (remembered.length === 0) return;
-  const label = STORE_LABEL[store];
-  const v = cartView(store);
-
-  els.meta.innerHTML = v.inCart.length > 0
-    ? `${escapeHtml(plural(v.inCart.length, 'track'))} · <strong>${escapeHtml(cartTotal(v.inCart))}</strong>`
-    : v.empty ? 'Cart is empty' : '';
-  els.list.style.display = v.inCart.length > 0 ? '' : 'none';
-  renderCartLines(els.list, v.inCart);
-
-  const note = cartChecking && !cartChecks[store]
-    ? `Checking what's in your ${label} cart…`
-    : v.gone.length === 0
-      ? ''
-      : v.inCart.length === 0
-        ? `Your ${label} cart no longer has the ${plural(v.gone.length, 'track')} Track Lab added: bought, or taken out.`
-        : `${plural(v.gone.length, 'other track')} Track Lab added ${v.gone.length === 1 ? 'is' : 'are'} no longer in your ${label} cart: bought, or taken out.`;
-  els.gone.hidden = !note;
-  els.gone.textContent = note;
-
-  // Nothing to drive through when the store's cart is empty.
-  els.checkout.disabled = v.empty;
-  els.checkout.setAttribute('data-tooltip-disabled', `Your ${label} cart is empty`);
-}
-
-function renderCartStage() {
-  renderCartStore('qobuz', { block: cartQobuzBlock, meta: cartQobuzMeta, list: cartQobuzList, gone: cartQobuzGone, checkout: autoCheckoutQobuzBtn });
-  renderCartStore('beatport', { block: cartBeatportBlock, meta: cartBeatportMeta, list: cartBeatportList, gone: cartBeatportGone, checkout: autoCheckoutBeatportBtn });
-
-  const q = cartView('qobuz');
-  const b = cartView('beatport');
-  // One primary per view: the first store with something to check out leads;
-  // with nothing left in either cart, the download does.
-  const qLeads = lastAddedQobuz.length > 0 && !q.empty;
-  autoCheckoutQobuzBtn.className = qLeads ? 'btn-primary' : 'btn-secondary';
-  autoCheckoutBeatportBtn.className = !qLeads && lastAddedBeatport.length > 0 && !b.empty ? 'btn-primary' : 'btn-secondary';
-
-  const gone = q.gone.length + b.gone.length;
-  const any = lastAddedQobuz.length + lastAddedBeatport.length > 0;
-  cartDownload.style.display = any ? '' : 'none';
-  cartDownloadTitle.textContent = gone > 0 ? `${plural(gone, 'track')} left your carts` : 'Checked out already?';
-  cartDownloadText.textContent = gone > 0
-    ? 'If you checked out, download them into your new-music folder, ready to sort.'
-    : 'Download what you bought into your new-music folder, ready to sort.';
-  downloadPurchasesBtn.className = q.inCart.length + b.inCart.length === 0 && gone > 0 ? 'btn-primary' : 'btn-secondary';
-  cartSection.style.display = any ? 'flex' : 'none';
-}
-
-/** Drop tracks that were downloaded (by input key) from the added lists:
- *  bought and fetched, they're no longer anything to check out. */
-function pruneDownloaded(keys: Set<string>) {
-  if (keys.size === 0) return;
-  lastAddedQobuz = lastAddedQobuz.filter(m => !keys.has(m.input.key));
-  lastAddedBeatport = lastAddedBeatport.filter(m => !keys.has(m.input.key));
-  saveSourcesState();
-  renderCartStage();
-  updateBuyBar();
+  return cart.view(store);
 }
 
 // ========== Picker ==========
@@ -404,7 +252,7 @@ function railStages(): RailStage[] {
   const total = matches.length + libraryMatched.length;
   const ticked = selectedForCart('qobuz').length + selectedForCart('beatport').length;
   const free = freeTicked().length;
-  const added = lastAddedQobuz.length + lastAddedBeatport.length;
+  const added = cart.added().length;
   const gone = cartView('qobuz').gone.length + cartView('beatport').gone.length;
   // Still something to get while anything is ticked, or nothing is in a cart yet.
   const getting = ticked + free > 0 || added === 0;
@@ -469,10 +317,7 @@ function clearResults(): void {
   libraryProbable = [];
   selectedQobuzIds = new Set();
   selectedBeatportIds = new Set();
-  lastAddedQobuz = [];
-  lastAddedBeatport = [];
-  cartChecks = { qobuz: null, beatport: null };
-  checkoutArmedAt = { qobuz: null, beatport: null };
+  cart.clear();
   sessionSources = [];
   lastRunAt = null;
   appendMode = false;
@@ -481,7 +326,6 @@ function clearResults(): void {
   clearPlaylistCard();
   closeCartDrawer();
   resultsSection.style.display = 'none';
-  cartSection.style.display = 'none';
   buyBar.style.display = 'none';
   setInputBarVisible(true);
   saveSourcesState();
@@ -830,6 +674,7 @@ const SOURCES_STATE_KEY = 'candybar:sources-state:v1';
 
 function saveSourcesState() {
   try {
+    const carts = cart.snapshot();
     const snapshot = {
       matches,
       libraryMatched,
@@ -837,11 +682,11 @@ function saveSourcesState() {
       playlistInfo: currentPlaylistInfo,
       selectedQobuz: [...selectedQobuzIds],
       selectedBeatport: [...selectedBeatportIds],
-      lastAddedQobuz,
-      lastAddedBeatport,
-      downloadFiredQobuz,
-      downloadFiredBeatport,
-      checkoutArmedAt,
+      lastAddedQobuz: carts.added.qobuz,
+      lastAddedBeatport: carts.added.beatport,
+      downloadFiredQobuz: carts.downloadFired.qobuz,
+      downloadFiredBeatport: carts.downloadFired.beatport,
+      checkoutArmedAt: carts.checkoutArmedAt,
       sourceType,
       spotifyPlaylistUrl,
       soundcloudSetUrl,
@@ -896,13 +741,11 @@ function restoreSourcesState() {
   currentPlaylistInfo = snapshot.playlistInfo ?? null;
   selectedQobuzIds = new Set(snapshot.selectedQobuz ?? []);
   selectedBeatportIds = new Set(snapshot.selectedBeatport ?? []);
-  lastAddedQobuz = snapshot.lastAddedQobuz ?? [];
-  lastAddedBeatport = snapshot.lastAddedBeatport ?? [];
-  // A session saved before these were kept: treat its lists as already handled
-  // rather than letting the first order-looking page download them.
-  downloadFiredQobuz = snapshot.downloadFiredQobuz ?? true;
-  downloadFiredBeatport = snapshot.downloadFiredBeatport ?? true;
-  checkoutArmedAt = { qobuz: snapshot.checkoutArmedAt?.qobuz ?? null, beatport: snapshot.checkoutArmedAt?.beatport ?? null };
+  cart.restore({
+    added: { qobuz: snapshot.lastAddedQobuz ?? [], beatport: snapshot.lastAddedBeatport ?? [] },
+    downloadFired: { qobuz: snapshot.downloadFiredQobuz, beatport: snapshot.downloadFiredBeatport },
+    checkoutArmedAt: snapshot.checkoutArmedAt,
+  });
   searchQuery = snapshot.searchQuery ?? '';
   selectedFree = new Set(Array.isArray(snapshot.selectedFree) ? snapshot.selectedFree : []);
   freeAccountActions = snapshot.freeAccountActions === true;
@@ -1809,7 +1652,7 @@ function updateBuyBar() {
   addToCartBtn.textContent = n > 0 ? `Add ${plural(n, 'track')} to ${stores > 1 ? 'carts' : 'cart'}` : 'Add to carts';
   addToCartBtn.disabled = isAddingToCart() || n === 0;
   addToCartBtn.setAttribute('data-tooltip-disabled', isAddingToCart() ? 'Wait for the tracks going in now to finish' : 'Tick at least one track first');
-  reviewCartBtn.style.display = (lastAddedQobuz.length + lastAddedBeatport.length) > 0 ? '' : 'none';
+  reviewCartBtn.style.display = cart.added().length > 0 ? '' : 'none';
   renderCartHero();
 
   // Ticks are the main change after a check — persist them.
@@ -1819,8 +1662,8 @@ function updateBuyBar() {
 // ---- Cart slide-over ----
 let cartDrawerReturnFocus: HTMLElement | null = null;
 function openCartDrawer() {
-  renderCartStage();
-  void refreshCartChecks();
+  cart.render();
+  void cart.refresh();
   const opening = cartDrawer.style.display === 'none';
   if (opening) cartDrawerReturnFocus = document.activeElement as HTMLElement | null;
   cartScrim.style.display = '';
@@ -2082,12 +1925,10 @@ async function runSearch(spec?: SourceSpec): Promise<boolean> {
   progressSection.style.display = 'block';
   if (!appendMode) {
     resultsSection.style.display = 'none';
-    cartSection.style.display = 'none';
     matches = [];
     selectedQobuzIds = new Set();
     selectedBeatportIds = new Set();
-    lastAddedQobuz = [];
-    lastAddedBeatport = [];
+    cart.clear();
     sessionSources = [];
     clearPlaylistCard();
   }
@@ -2235,181 +2076,9 @@ async function addSelectedToCart() {
   cartAddProgress.style.display = 'none';
   toastCartOutcome(outcome);
 
-  // The carts keep everything added this session, so the lists do too — the
-  // drawer and the post-checkout download need every batch, not the last one.
-  if (outcome.added.qobuz.length > 0) {
-    lastAddedQobuz = mergeAdded(lastAddedQobuz, outcome.added.qobuz);
-    downloadFiredQobuz = false;
-    cartChecks.qobuz = null;
-  }
-  if (outcome.added.beatport.length > 0) {
-    lastAddedBeatport = mergeAdded(lastAddedBeatport, outcome.added.beatport);
-    downloadFiredBeatport = false;
-    cartChecks.beatport = null;
-  }
-
+  cart.noteAdded(outcome.added);
   if (outcome.added.qobuz.length + outcome.added.beatport.length > 0) openCartDrawer();
   updateBuyBar();
-}
-
-/** This tab is sending the user to `store`'s cart: a purchase confirmation
- *  seen in the panel within CHECKOUT_WATCH_MS is taken as this tab's order. */
-function armCheckoutWatch(store: Store) {
-  checkoutArmedAt[store] = Date.now();
-  checkoutSeen[store] = false;
-  if (store === 'qobuz') downloadFiredQobuz = false; else downloadFiredBeatport = false;
-  saveSourcesState();
-}
-
-/** Purchase-confirmation pages, matched on host + path only (never the query,
- *  where sort params like `order_by` live). Cart, login and search pages, and
- *  checkout steps before payment (a "confirm your order" review), are ruled
- *  out even when their path contains a matching word. The exact success URLs
- *  aren't pinned down yet ([panel-nav] logs every one), so the words stay
- *  broad; the arm-on-open window is what keeps stray pages from firing. */
-function isPurchaseConfirmation(store: Store, rawUrl: string): boolean {
-  let host: string;
-  let path: string;
-  try {
-    const u = new URL(rawUrl);
-    host = u.hostname.toLowerCase();
-    path = u.pathname.toLowerCase();
-  } catch {
-    return false;
-  }
-  if (/(^|\/)(cart|shopping-cart|basket|login|signin|sign-in|search)(\/|$)/.test(path)) return false;
-  if (/checkout/.test(path) && !/(success|thank|complete|receipt)/.test(path)) return false;
-  if (store === 'qobuz') {
-    return /(^|\.)qobuz\.com$/.test(host)
-      && /(purchase|order|thank|confirm|success|receipt|my-account\/downloads)/.test(path);
-  }
-  return /(^|\.)beatport\.com$/.test(host)
-    && /(order|confirm|thank|success|receipt|downloads|my\/orders)/.test(path);
-}
-
-/** Drive the panel through cart → checkout → payment review, stopping before
- *  the final commit. Returns the scraped total (or null) once the page shows
- *  a Place Order button. The caller confirms with the user before clicking. */
-async function driveToPlaceOrder(store: 'qobuz' | 'beatport'): Promise<{ ready: boolean; total: string | null; itemCount?: number | null; error?: string }> {
-  const MAX_STEPS = 6;
-  const STEP_WAIT_MS = 2200;
-  const label = STORE_LABEL[store];
-
-  for (let step = 0; step < MAX_STEPS; step++) {
-    const res = await window.candybar.storePanelCheckoutAdvance(store);
-    if (!res.success || !res.result) {
-      return { ready: false, total: null, error: res.error ?? `The ${label} checkout didn't move on.` };
-    }
-    const r = res.result;
-    if (r.phase === 'place-order-ready') {
-      return { ready: true, total: r.total, itemCount: r.itemCount ?? null };
-    }
-    if (r.phase === 'advanced') {
-      await new Promise(r => setTimeout(r, STEP_WAIT_MS));
-      continue;
-    }
-    // 'unknown' — no next-step button visible. The page may still be loading:
-    // wait once more and retry, then give up.
-    await new Promise(r => setTimeout(r, STEP_WAIT_MS));
-    const retry = await window.candybar.storePanelCheckoutAdvance(store);
-    if (!retry.success || !retry.result) {
-      return { ready: false, total: null, error: retry.error ?? `The ${label} checkout didn't move on.` };
-    }
-    if (retry.result.phase === 'place-order-ready') {
-      return { ready: true, total: retry.result.total, itemCount: retry.result.itemCount ?? null };
-    }
-    if (retry.result.phase === 'advanced') {
-      await new Promise(r => setTimeout(r, STEP_WAIT_MS));
-      continue;
-    }
-    return { ready: false, total: null, error: `Track Lab couldn't find the next checkout step on this page. Press ${label}'s own Checkout button in the panel, then choose Fill in checkout for me again.` };
-  }
-  return { ready: false, total: null, error: `The ${label} checkout didn't reach the last step after ${MAX_STEPS} tries. Finish it yourself in the panel.` };
-}
-
-async function runAutoCheckout(store: 'qobuz' | 'beatport') {
-  const button = store === 'qobuz' ? autoCheckoutQobuzBtn : autoCheckoutBeatportBtn;
-  const label = STORE_LABEL[store];
-  const tracks = store === 'qobuz' ? lastAddedQobuz : lastAddedBeatport;
-
-  if (tracks.length === 0) {
-    showToast('warning', 'Nothing to check out', `Track Lab hasn't put anything in your ${label} cart yet.`);
-    return;
-  }
-
-  // The drawer's dimmer sits above the panel: a bank's approval step there
-  // would be under it, and the first click would only close the drawer.
-  closeCartDrawer();
-  button.disabled = true;
-  const originalText = button.textContent;
-  button.textContent = `Checking your ${label} cart…`;
-
-  try {
-    // An empty cart has no checkout to fill in; say so rather than failing on
-    // the store's home page, where an empty cart redirects.
-    const check = await reconcileWithCart(store, tracks);
-    cartChecks[store] = check;
-    renderCartStage();
-    renderCartHero();
-    if (check.empty) {
-      showToast('info', `Your ${label} cart is empty`,
-        'Nothing to check out. If you already bought these, choose Download my purchases in Review carts.');
-      return;
-    }
-
-    // Open the panel on the cart before driving it.
-    button.textContent = `Opening ${label}…`;
-    armCheckoutWatch(store);
-    await window.candybar.storePanelOpen(store, cartUrl(store));
-    await new Promise(r => setTimeout(r, 1500));
-
-    button.textContent = `Filling in the ${label} checkout…`;
-    const drive = await driveToPlaceOrder(store);
-    if (!drive.ready) {
-      showToast('error', 'The checkout stopped part way', drive.error ?? `Finish it yourself in the ${label} panel.`);
-      return;
-    }
-
-    const displayTotal = drive.total ?? 'Shown in the cart panel';
-    // The order is the whole store cart, which can hold more than this tab
-    // added (Upgrades, an earlier session). Show the store's own count when the
-    // checkout page gives one; otherwise say what the count actually is.
-    const countDetail = typeof drive.itemCount === 'number'
-      ? { label: 'Items in the cart', value: String(drive.itemCount) }
-      : { label: 'Added by Track Lab', value: String(tracks.length) };
-    const confirmed = await confirmAction({
-      title: `Buy everything in your ${label} cart?`,
-      message: `This places a real order for the whole ${label} cart and charges your ${label} payment method.`,
-      details: [
-        { label: 'Store', value: label },
-        countDetail,
-        { label: 'Total', value: displayTotal },
-      ],
-      safetyNote: `If your bank asks you to approve the payment, that step appears in the ${label} panel.`,
-      confirmLabel: drive.total ? `Place order · ${drive.total}` : 'Place order',
-      cancelLabel: 'Not now',
-      tone: 'caution',
-      armMs: 1500,
-    });
-    if (!confirmed) {
-      showToast('info', 'No order placed', `Your ${label} cart is as you left it.`);
-      return;
-    }
-
-    button.textContent = `Placing your ${label} order…`;
-    const commit = await window.candybar.storePanelPlaceOrder(store);
-    if (commit.success) {
-      showToast('success', `${label} order placed`,
-        'If your bank asks you to approve it, do that in the panel. Your downloads start once the order is confirmed.');
-    } else {
-      showToast('error', `The ${label} order didn't go through`, commit.error ?? 'Finish it yourself in the panel.');
-    }
-  } catch (err) {
-    showToast('error', 'The checkout stopped', err instanceof Error ? err.message : String(err));
-  } finally {
-    button.disabled = false;
-    button.textContent = originalText;
-  }
 }
 
 async function exportResults() {
@@ -2449,28 +2118,17 @@ async function exportResults() {
   }
 }
 
-/** Download `list`; returns the input keys of the tracks that came down. */
-async function downloadList(list: StoreMatch[], label?: string): Promise<Set<string>> {
-  const where = label ? `${label} ` : '';
-  showToast('info', `Downloading your ${where}purchases`, `Getting ${plural(list.length, 'track')}…`);
-  try {
-    const res = await window.candybar.storeDownloadPurchases(list);
-    if (res.success) {
-      const got = res.downloaded ?? 0;
-      showToast(got === list.length ? 'success' : 'warning', got === list.length ? 'Downloads finished' : 'Some downloads are still missing',
-        `${got.toLocaleString()} of ${plural(list.length, 'track')} downloaded to ${res.destDir ?? 'your new-music folder'}.`);
-      return new Set((res.files ?? []).map(f => f.key));
-    }
-    showToast('error', "The downloads didn't start", res.error ?? 'Try again in a moment.');
-  } catch (e) {
-    showToast('error', "The downloads didn't start", getErrorMessage(e, 'Try again in a moment.'));
-  }
-  return new Set();
-}
-
 // ========== Init ==========
 
 export function initSource() {
+  cart = createCartStage({
+    root: document.getElementById('source-cart-stage') as HTMLElement,
+    readyFor: 'ready to sort',
+    // Saves the list and redraws the buy bar, the "in your carts" banner and the rail.
+    onChange: () => updateBuyBar(),
+    beforePanel: closeCartDrawer,
+  });
+
   const slot = document.getElementById('source-source-slot');
   if (slot) {
     slot.innerHTML = renderSourceInput({
@@ -2669,67 +2327,6 @@ export function initSource() {
   // Upgrade quality's list if there is one, else the picker on its Rekordbox row.
   document.getElementById('source-upgrade-open')?.addEventListener('click', () => showFlowOrPicker('upgrade', 'upgrade-playlist'));
 
-  // Open a cart in the store panel. Close the drawer first: its scrim would
-  // otherwise sit over the app, and the panel replaces it.
-  openQobuzCartBtn.addEventListener('click', () => {
-    closeCartDrawer();
-    armCheckoutWatch('qobuz');
-    void window.candybar.storePanelOpen('qobuz', cartUrl('qobuz'));
-  });
-  openBeatportCartBtn.addEventListener('click', () => {
-    closeCartDrawer();
-    armCheckoutWatch('beatport');
-    void window.candybar.storePanelOpen('beatport', cartUrl('beatport'));
-  });
-
-  // "Fill in checkout for me": drives the panel from cart to the Place order
-  // page, asks with the store's total, then places it. 3-D Secure stays in the panel.
-  autoCheckoutQobuzBtn.addEventListener('click', () => void runAutoCheckout('qobuz'));
-  autoCheckoutBeatportBtn.addEventListener('click', () => void runAutoCheckout('beatport'));
-
-  downloadPurchasesBtn.addEventListener('click', async () => {
-    const all = [...lastAddedQobuz, ...lastAddedBeatport];
-    if (all.length === 0) {
-      showToast('warning', 'Nothing to download', "Track Lab hasn't put anything in your carts this time.");
-      return;
-    }
-    // Once the carts have been read, what left them is what was bought; the
-    // tracks still sitting in a cart weren't, and would only fail.
-    const gone = [...cartView('qobuz').gone, ...cartView('beatport').gone];
-    downloadPurchasesBtn.disabled = true;
-    try {
-      pruneDownloaded(await downloadList(gone.length > 0 ? gone : all));
-    } finally {
-      downloadPurchasesBtn.disabled = false;
-    }
-  });
-
-  // Watch the panel for a purchase-confirmation page → download what this tab
-  // put in that store's cart. Only for a store whose cart this tab opened
-  // recently (armCheckoutWatch), and once per checkout.
-  window.candybar.onStorePanelNavigated(async ({ url }) => {
-    if (!url) return;
-    // Log every navigation so the success-URL patterns can be tightened.
-    console.log('[panel-nav]', url);
-    for (const store of ['qobuz', 'beatport'] as const) {
-      const armedAt = checkoutArmedAt[store];
-      const list = store === 'qobuz' ? lastAddedQobuz : lastAddedBeatport;
-      const fired = store === 'qobuz' ? downloadFiredQobuz : downloadFiredBeatport;
-      if (fired || list.length === 0 || armedAt === null || Date.now() - armedAt > CHECKOUT_WATCH_MS) continue;
-      // A confirmation only counts after the panel went through checkout.
-      if (!(checkoutSeen[store] && isPurchaseConfirmation(store, url))) {
-        if (isStoreCheckoutStep(store, url)) checkoutSeen[store] = true;
-        continue;
-      }
-
-      if (store === 'qobuz') downloadFiredQobuz = true; else downloadFiredBeatport = true;
-      checkoutArmedAt[store] = null;
-      checkoutSeen[store] = false;
-      saveSourcesState();
-      pruneDownloaded(await downloadList(list, STORE_LABEL[store]));
-    }
-  });
-
   exportCsvBtn.addEventListener('click', () => void exportResults());
 
   // ---- Progress: plain-words headline, time left, live tally, recent feed ----
@@ -2916,7 +2513,7 @@ export function initSource() {
   void loadSaved();
   // A saved list of what was added can be days old: read the real carts so
   // the "in your carts" banner says what's actually there.
-  void refreshCartChecks();
+  void cart.refresh();
 
   // "Check with Claude" (claudeReview.ts): it reads the rows with a
   // full-quality match and its verdicts tick or untick them. Only lossless,

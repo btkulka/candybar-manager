@@ -1,4 +1,3 @@
-import { cartUrl } from '../lib/storeUrls';
 import type {
   LosslessUpgradeProgress, LosslessUpgradeResult, LosslessUpgradeRow, RekordboxPlaylistSummary, StoreMatch,
   UpgradeSwapInput, UpgradeSwapPlanItem, UpgradeSwapPreflight, UpgradeSwapProgress, UpgradeSwapResult,
@@ -15,10 +14,10 @@ import { SOURCE_KIND_ICONS } from './sourceInputTemplate';
 import { registerFlow, refreshGetMusic, showFlow, openPicker, type RailStage, type Stage, type StageState } from './getMusic';
 import {
   type Store, STORE_LABEL, autoSelectable, isOtherVersion, parsePriceDollars, toStoreMatch,
-  uniqueByTrack, addToStoreCarts, isAddingToCart, toastCartOutcome, mergeAdded,
+  uniqueByTrack, addToStoreCarts, isAddingToCart, toastCartOutcome,
   matchPillHtml, qualityHtml, AUTO_SELECT_CONFIDENCE, revealInContent,
-  reconcileWithCart, type CartReconcile,
 } from './storeCart';
+import { createCartStage, type CartStage } from './cartStage';
 
 // Upgrade quality: the list a Rekordbox playlist gives on Get music's
 // Playlists page (getMusic.ts shows it in place of Find & buy's list, under
@@ -98,10 +97,6 @@ const addToCartBtn = document.getElementById('upgrade-add-to-cart') as HTMLButto
 const skipToSwapBtn = document.getElementById('upgrade-skip-to-swap') as HTMLButtonElement;
 
 const buyBody = document.getElementById('upgrade-buy-body') as HTMLElement;
-const cartSummary = document.getElementById('upgrade-cart-summary') as HTMLElement;
-const openQobuzBtn = document.getElementById('upgrade-open-qobuz') as HTMLButtonElement;
-const openBeatportBtn = document.getElementById('upgrade-open-beatport') as HTMLButtonElement;
-const downloadBtn = document.getElementById('upgrade-download') as HTMLButtonElement;
 const downloadResult = document.getElementById('upgrade-download-result') as HTMLElement;
 
 const swapBody = document.getElementById('upgrade-swap') as HTMLElement;
@@ -121,8 +116,11 @@ let selected = new Set<string>();
 let searchQuery = '';
 let openGroups = new Set<string>();
 const openRows = new Set<string>();
-/** Everything this tab has put in a cart. */
-let lastAdded: StoreMatch[] = [];
+/** What this list put in the store carts, with checkout and the downloads
+ *  (cartStage.ts), drawn in step 3. Made in initUpgrade. */
+let cart: CartStage;
+/** Everything this list has put in a cart. */
+const lastAdded = (): StoreMatch[] => cart.added();
 /** The full-quality file each Rekordbox entry should switch to, by rbId: from a
  *  download, or chosen by hand (purchases can predate this session). */
 let newFiles: Record<string, string> = {};
@@ -306,14 +304,14 @@ const total = (items: StoreMatch[]) =>
 function stepUnlocked(s: Step): boolean {
   if (s === 'pick') return true;
   if (!result || running) return false;
-  if (s === 'buy') return lastAdded.length > 0;
+  if (s === 'buy') return lastAdded().length > 0;
   return true;
 }
 
 function defaultStep(): Step {
   if (running || !result) return 'pick';
   if (swapResult || skipToSwap || Object.keys(newFiles).length > 0) return 'swap';
-  if (lastAdded.length > 0) return 'buy';
+  if (lastAdded().length > 0) return 'buy';
   return 'review';
 }
 
@@ -324,7 +322,7 @@ function currentStep(): Step {
 function stepDone(s: Step): boolean {
   if (!result) return false;
   if (s === 'pick') return true;
-  if (s === 'review') return lastAdded.length > 0 || skipToSwap || Object.keys(newFiles).length > 0;
+  if (s === 'review') return lastAdded().length > 0 || skipToSwap || Object.keys(newFiles).length > 0;
   if (s === 'buy') return !!lastDownload;
   return !!swapResult && swapResult.swapped > 0;
 }
@@ -361,11 +359,11 @@ function renderSteps() {
 
   // Step 3
   buyBody.style.display = current === 'buy' ? '' : 'none';
-  stepDesc('buy').textContent = lastAdded.length === 0
+  stepDesc('buy').textContent = lastAdded().length === 0
     ? 'Add tracks to your carts first.'
     : lastDownload
       ? `${plural(lastDownload.downloaded, 'track')} downloaded`
-      : `${plural(lastAdded.length, 'track')} added to your carts. Check out, then download them.`;
+      : `${plural(lastAdded().length, 'track')} added to your carts. Check out, then download them.`;
 
   // Step 4
   swapBody.style.display = current === 'swap' ? '' : 'none';
@@ -395,10 +393,10 @@ function railStages(): RailStage[] {
       note: running ? 'Reading the playlist…' : `${plural(playlistCount(), 'track')} checked` },
     { stage: 'get', label: 'Get', state: stateOf('review'),
       note: !result ? 'Free first, then buy'
-        : lastAdded.length > 0 && current !== 'review' ? `${lastAdded.length.toLocaleString()} in your carts`
+        : lastAdded().length > 0 && current !== 'review' ? `${lastAdded().length.toLocaleString()} in your carts`
         : selected.size > 0 ? `${selected.size.toLocaleString()} ticked` : `${can.toLocaleString()} can be upgraded` },
     { stage: 'download', label: 'Download', state: stateOf('buy'),
-      note: lastDownload ? `${lastDownload.downloaded.toLocaleString()} downloaded` : lastAdded.length > 0 ? 'Check out, then download' : 'After you check out' },
+      note: lastDownload ? `${lastDownload.downloaded.toLocaleString()} downloaded` : lastAdded().length > 0 ? 'Check out, then download' : 'After you check out' },
     { stage: 'finish', label: 'Replace in Rekordbox', state: stateOf('swap'),
       note: swapResult ? `${swapResult.swapped.toLocaleString()} replaced` : ready > 0 ? `${ready.toLocaleString()} ready` : 'Cues and playlists stay' },
   ];
@@ -1331,50 +1329,12 @@ function updateBuyRow() {
 
 // ========== Step 3: buy ==========
 
-/** The stores' real carts, read when step 3 shows: a track leaves the cart
- *  when it's bought or taken out, so the summary says what's actually there. */
-let cartChecks: Record<Store, CartReconcile | null> = { qobuz: null, beatport: null };
-let cartCheckedAt = 0;
-let cartChecking = false;
-
-function refreshCartChecks(): void {
-  if (cartChecking || lastAdded.length === 0 || Date.now() - cartCheckedAt < 30_000) return;
-  cartChecking = true;
-  const stores = (['qobuz', 'beatport'] as const).filter(s => lastAdded.some(m => m.source === s));
-  void Promise.all(stores.map(async s => [s, await reconcileWithCart(s, lastAdded.filter(m => m.source === s))] as const))
-    .then((results) => {
-      cartChecks = { qobuz: null, beatport: null };
-      for (const [s, check] of results) cartChecks[s] = check;
-      cartCheckedAt = Date.now();
-    })
-    .finally(() => {
-      cartChecking = false;
-      if (currentStep() === 'buy') renderBuy();
-    });
-}
-
-/** One store's added tracks, split by its cart when that's been read. */
-function cartView(store: Store): { inCart: StoreMatch[]; gone: StoreMatch[] } {
-  const list = lastAdded.filter(m => m.source === store);
-  const gone = new Set((cartChecks[store]?.gone ?? []).map(m => m.trackId));
-  return { inCart: list.filter(m => !gone.has(m.trackId)), gone: list.filter(m => gone.has(m.trackId)) };
-}
-
+/** Step 3 is the carts (cartStage.ts): each store's lines, checkout, and the
+ *  download, whose files step 4 picks up. The carts are read again when the
+ *  step shows, at most every 30 seconds. */
 function renderBuy() {
-  refreshCartChecks();
-  const q = cartView('qobuz');
-  const b = cartView('beatport');
-  const parts = [
-    q.inCart.length ? `${plural(q.inCart.length, 'track')} on Qobuz (${total(q.inCart)})` : '',
-    b.inCart.length ? `${plural(b.inCart.length, 'track')} on Beatport (${total(b.inCart)})` : '',
-  ].filter(Boolean);
-  const gone = q.gone.length + b.gone.length;
-  const goneNote = gone > 0 ? ` ${plural(gone, 'other track')} Track Lab added ${gone === 1 ? 'has' : 'have'} left your carts: bought, or taken out.` : '';
-  cartSummary.textContent = parts.length > 0
-    ? `In your carts: ${parts.join(' and ')}. Nothing is bought until you check out.${goneNote}`
-    : `The ${plural(gone, 'track')} Track Lab added ${gone === 1 ? 'has' : 'have'} left your carts: bought, or taken out. If you checked out, download them.`;
-  openQobuzBtn.style.display = lastAdded.some(m => m.source === 'qobuz') ? '' : 'none';
-  openBeatportBtn.style.display = lastAdded.some(m => m.source === 'beatport') ? '' : 'none';
+  cart.render();
+  void cart.refresh(30_000);
   if (lastDownload) {
     downloadResult.hidden = false;
     downloadResult.className = `field-help ${lastDownload.downloaded === lastDownload.total ? 'is-ok' : 'is-warn'}`;
@@ -1383,6 +1343,30 @@ function renderBuy() {
   } else {
     downloadResult.hidden = true;
   }
+}
+
+/** What a download brought down, for step 4. Each file comes back under its
+ *  match's input key, `rb:<id>`: the Rekordbox entry it upgrades. The tracks
+ *  stay in the carts list, so the step keeps saying what was bought. */
+function onPurchasesDownloaded(res: { downloaded?: number; files?: Array<{ key: string; path: string }>; destDir?: string }, requested: StoreMatch[]): 'keep' {
+  let matched = 0;
+  for (const f of res.files ?? []) {
+    const rbId = f.key.startsWith('rb:') ? f.key.slice(3) : '';
+    if (!rbId || !f.path) continue;
+    newFiles[rbId] = f.path;
+    fileOrigin[rbId] = 'downloaded';
+    leaveAlone.delete(rbId);
+    matched++;
+  }
+  lastDownload = { downloaded: res.downloaded ?? 0, total: requested.length, matched, destDir: res.destDir ?? null };
+  saveState();
+  if (matched > 0) {
+    resetSwap();
+    openStep('swap');
+  } else {
+    renderSteps();
+  }
+  return 'keep';
 }
 
 async function addSelectedToCarts() {
@@ -1406,50 +1390,10 @@ async function addSelectedToCarts() {
   cartAddProgress.style.display = 'none';
   toastCartOutcome(outcome);
   const added = [...outcome.added.qobuz, ...outcome.added.beatport];
-  lastAdded = mergeAdded(lastAdded, added);
-  if (added.length > 0) cartCheckedAt = 0;
+  cart.noteAdded(outcome.added);
   saveState();
   if (added.length > 0) openStep('buy');
   else renderSteps();
-}
-
-async function downloadPurchases() {
-  if (lastAdded.length === 0) return;
-  downloadBtn.disabled = true;
-  showToast('info', 'Downloading your purchases', `Getting ${plural(lastAdded.length, 'track')}…`);
-  try {
-    const res = await swapApi().storeDownloadPurchases(lastAdded);
-    if (!res.success) {
-      showToast('error', "The downloads didn't start", res.error ?? 'Try again in a moment.');
-      return;
-    }
-    // Each file comes back under its match's input key, `rb:<id>`: the
-    // Rekordbox entry it upgrades.
-    let matched = 0;
-    for (const f of res.files ?? []) {
-      const rbId = f.key.startsWith('rb:') ? f.key.slice(3) : '';
-      if (!rbId || !f.path) continue;
-      newFiles[rbId] = f.path;
-      fileOrigin[rbId] = 'downloaded';
-      leaveAlone.delete(rbId);
-      matched++;
-    }
-    lastDownload = { downloaded: res.downloaded ?? 0, total: lastAdded.length, matched, destDir: res.destDir ?? null };
-    saveState();
-    showToast(lastDownload.downloaded === lastAdded.length ? 'success' : 'warning',
-      lastDownload.downloaded === lastAdded.length ? 'Downloads finished' : 'Some downloads are still missing',
-      `${lastDownload.downloaded.toLocaleString()} of ${plural(lastAdded.length, 'track')} downloaded.`);
-    if (matched > 0) {
-      resetSwap();
-      openStep('swap');
-    } else {
-      renderSteps();
-    }
-  } catch (err) {
-    showToast('error', "The downloads didn't start", getErrorMessage(err));
-  } finally {
-    downloadBtn.disabled = false;
-  }
 }
 
 // ========== Step 4: replace in Rekordbox ==========
@@ -1920,9 +1864,11 @@ async function onSwapClick(e: Event) {
 // ========== Persistence (survives HMR + restarts, like Find and buy) ==========
 
 function saveState() {
+  const carts = cart.snapshot();
   writeLocal(STATE_KEY, JSON.stringify({
-    result, selected: [...selected], searchQuery, lastAdded, openGroups: [...openGroups],
+    result, selected: [...selected], searchQuery, lastAdded: lastAdded(), openGroups: [...openGroups],
     newFiles, fileOrigin, leaveAlone: [...leaveAlone], skipToSwap, lastDownload,
+    cartWatch: { downloadFired: carts.downloadFired, checkoutArmedAt: carts.checkoutArmedAt },
   }));
 }
 
@@ -1934,7 +1880,12 @@ function restoreState() {
     result = s.result ?? null;
     selected = new Set(s.selected ?? []);
     searchQuery = s.searchQuery ?? '';
-    lastAdded = s.lastAdded ?? [];
+    const added: StoreMatch[] = s.lastAdded ?? [];
+    cart.restore({
+      added: { qobuz: added.filter(m => m.source === 'qobuz'), beatport: added.filter(m => m.source === 'beatport') },
+      downloadFired: s.cartWatch?.downloadFired,
+      checkoutArmedAt: s.cartWatch?.checkoutArmedAt,
+    });
     openGroups = new Set(s.openGroups ?? []);
     newFiles = s.newFiles ?? {};
     fileOrigin = s.fileOrigin ?? {};
@@ -1950,7 +1901,7 @@ function restoreState() {
 function clearResults() {
   result = null;
   selected = new Set();
-  lastAdded = [];
+  cart.clear();
   searchQuery = '';
   searchInput.value = '';
   openGroups = new Set();
@@ -2031,7 +1982,7 @@ async function run() {
       ? fetchable(r)
       : kindOf(r) === 'found' && storeLossless(r) && autoSelectable(r.match!) && !bandcampPaid(r)).map(r => r.rbId));
     if (!same) {
-      lastAdded = [];
+      cart.clear();
       newFiles = {};
       fileOrigin = {};
       leaveAlone = new Set();
@@ -2068,6 +2019,16 @@ async function run() {
 // ========== Init ==========
 
 export function initUpgrade() {
+  cart = createCartStage({
+    root: document.getElementById('upgrade-cart-stage') as HTMLElement,
+    readyFor: 'ready to swap into Rekordbox',
+    onChange: (what) => {
+      if (what === 'lists') { saveState(); renderSteps(); }
+      else if (currentStep() === 'buy') renderBuy();
+    },
+    onDownloaded: onPurchasesDownloaded,
+  });
+
   playlistSelect.addEventListener('change', updateRunButton);
   refreshBtn.addEventListener('click', () => void loadPlaylists());
   runBtn.addEventListener('click', () => void run());
@@ -2089,9 +2050,6 @@ export function initUpgrade() {
     saveState();
     openStep('swap');
   });
-  openQobuzBtn.addEventListener('click', () => void window.candybar.storePanelOpen('qobuz', cartUrl('qobuz')));
-  openBeatportBtn.addEventListener('click', () => void window.candybar.storePanelOpen('beatport', cartUrl('beatport')));
-  downloadBtn.addEventListener('click', () => void downloadPurchases());
   swapBody.addEventListener('click', (e) => void onSwapClick(e));
 
   // Reading Rekordbox spawns Python, so wait until the page is first shown

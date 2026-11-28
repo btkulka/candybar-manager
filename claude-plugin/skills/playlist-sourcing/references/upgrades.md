@@ -25,7 +25,7 @@ In a terminal session the input is a Rekordbox playlist, and Track Lab does the 
 1. `lossless_upgrade` `list_playlists` — the collection's playlists with their ids and track counts. Match the one the user named; ask when two are close.
 2. `lossless_upgrade` `check_playlist` with its `playlistId` — Track Lab reads the playlist from Rekordbox, sorts out what's already lossless or owned lossless elsewhere in the collection (those need relinking, not buying), and searches the rest free first (SoundCloud, then Bandcamp) and then the stores. It takes a few seconds a track; the result's rows are the shape below.
 3. Judge every row by the rules in this file.
-4. Hand your answers back to the app so its Upgrade quality page shows them: `lossless_upgrade` `use_link` with the row's `rbId` and the free copy's link (the app checks it against the entry and keeps it across checks). A store pick is reported, not bought.
+4. Hand your answers back to the app so its Upgrade quality list shows them: `lossless_upgrade` `use_link` with the row's `rbId` and the free copy's link (the app checks it against the entry and keeps it across checks). A store pick is reported, not bought.
 5. Report: what's free (and what each download page asks for), what to buy and where, what has no lossless copy of that cut, and what needs relinking. Getting the free downloads (`lossless_upgrade` `fetch_free`, with a yes for the follow/like/comment steps) and the swap itself (`upgrade_swap`) wait for the user, like a cart.
 
 When Track Lab runs you itself ("Check with Claude" on Upgrade quality), steps 1–2 are done already and the rows come in the prompt.

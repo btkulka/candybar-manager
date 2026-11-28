@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isStorePartition, isAllowedWebviewSrc, isAllowedGuestNavigation, isAllowedExternalUrl,
-  isStoreCheckoutUrl, isStoreCheckoutStep, isStoreSignInUrl, plainChromeUserAgent,
+  isStoreCheckoutUrl, isStoreCheckoutStep, isPurchaseConfirmation, isStoreSignInUrl, plainChromeUserAgent,
   PLACE_ORDER_RE, ADVANCE_RE, scrapeItemCount, resyncRefusal,
   persistentCookieCopy, KEPT_SESSION_COOKIE_SECONDS, type JarCookie,
 } from '../mainGuards';
@@ -90,6 +90,23 @@ describe('store panel pages', () => {
     // Browsing your downloads is not a checkout.
     expect(isStoreCheckoutStep('beatport', 'https://www.beatport.com/library/downloads')).toBe(false);
     expect(isStoreCheckoutStep('qobuz', 'https://www.beatport.com/checkout')).toBe(false);
+  });
+
+  it('takes an order or downloads page as a purchase confirmation, never a cart, sign-in or checkout step', () => {
+    expect(isPurchaseConfirmation('qobuz', 'https://www.qobuz.com/us-en/order/confirmation/123')).toBe(true);
+    expect(isPurchaseConfirmation('qobuz', 'https://www.qobuz.com/us-en/my-account/downloads')).toBe(true);
+    expect(isPurchaseConfirmation('beatport', 'https://www.beatport.com/my/orders/987')).toBe(true);
+    expect(isPurchaseConfirmation('beatport', 'https://www.beatport.com/checkout/success')).toBe(true);
+    // The way there isn't the purchase.
+    expect(isPurchaseConfirmation('qobuz', 'https://www.qobuz.com/us-en/shopping-cart')).toBe(false);
+    expect(isPurchaseConfirmation('beatport', 'https://www.beatport.com/cart')).toBe(false);
+    expect(isPurchaseConfirmation('beatport', 'https://www.beatport.com/checkout/confirm-order')).toBe(false);
+    expect(isPurchaseConfirmation('qobuz', 'https://www.qobuz.com/signin?url=order')).toBe(false);
+    // A sort parameter that says "order" is not an order page.
+    expect(isPurchaseConfirmation('beatport', 'https://www.beatport.com/search?q=x&order_by=-release_date')).toBe(false);
+    // Each store only answers for its own site.
+    expect(isPurchaseConfirmation('qobuz', 'https://www.beatport.com/my/orders/987')).toBe(false);
+    expect(isPurchaseConfirmation('beatport', 'not a url')).toBe(false);
   });
 
   it('recognises the stores\' sign-in pages', () => {

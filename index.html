@@ -606,26 +606,9 @@
                   <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="buy" hidden>Show</button></div>
                 </div>
                 <div class="upg-step-body" id="upgrade-buy-body" style="display: none;">
-                  <p class="upg-lead" id="upgrade-cart-summary"></p>
-                  <ol class="upg-substeps">
-                    <li>
-                      <strong>Check out in the store</strong>
-                      <span>Open each cart in the panel on the right and pay there.</span>
-                      <div class="upg-substep-actions">
-                        <button type="button" class="btn-secondary btn-sm" id="upgrade-open-qobuz" style="display: none;" data-tooltip="Open your Qobuz cart in a panel on the right and check out.">Open Qobuz cart</button>
-                        <button type="button" class="btn-secondary btn-sm" id="upgrade-open-beatport" style="display: none;" data-tooltip="Open your Beatport cart in a panel on the right and check out.">Open Beatport cart</button>
-                      </div>
-                    </li>
-                    <li>
-                      <strong>Download what you bought</strong>
-                      <span>Track Lab downloads them into your new-music folder and remembers which track each one replaces.</span>
-                    </li>
-                  </ol>
+                  <!-- The carts: each store's lines, checkout and the downloads (cartStage.ts) -->
+                  <div id="upgrade-cart-stage"></div>
                   <p class="field-help" id="upgrade-download-result" hidden></p>
-                  <div class="card-actions">
-                    <span class="card-actions-note">Do this after you've checked out.</span>
-                    <button type="button" class="btn-primary" id="upgrade-download" data-tooltip="Download the tracks you bought from these carts into your new-music folder.">Download my purchases</button>
-                  </div>
                 </div>
               </section>
 
@@ -673,41 +656,8 @@
               </button>
             </div>
             <div class="buy-drawer-body">
-              <section id="source-cart-section" class="buy-cart" style="display: none;">
-                <div class="buy-cart-store" id="source-cart-qobuz" style="display: none;">
-                  <div class="buy-cart-store-head">
-                    <h4><span class="buy-store-dot buy-store-dot--qobuz" aria-hidden="true"></span>Qobuz</h4>
-                    <span class="buy-cart-store-meta" id="source-cart-qobuz-meta"></span>
-                  </div>
-                  <div class="buy-cart-lines" id="source-cart-qobuz-list"></div>
-                  <p class="buy-cart-gone" id="source-cart-qobuz-gone" hidden></p>
-                  <div class="buy-cart-actions">
-                    <button type="button" class="btn-primary" id="source-auto-checkout-qobuz" data-tooltip="Track Lab opens your Qobuz cart, fills in the checkout steps, then shows you the total and asks before placing the order.">Fill in checkout for me</button>
-                    <button type="button" class="btn-secondary" id="source-open-qobuz-cart" data-tooltip="Open your Qobuz cart in a panel on the right and check out yourself.">Open Qobuz cart</button>
-                  </div>
-                  <p class="buy-cart-note">Track Lab asks before placing the order, and shows the total first.</p>
-                </div>
-                <div class="buy-cart-store" id="source-cart-beatport" style="display: none;">
-                  <div class="buy-cart-store-head">
-                    <h4><span class="buy-store-dot buy-store-dot--beatport" aria-hidden="true"></span>Beatport</h4>
-                    <span class="buy-cart-store-meta" id="source-cart-beatport-meta"></span>
-                  </div>
-                  <div class="buy-cart-lines" id="source-cart-beatport-list"></div>
-                  <p class="buy-cart-gone" id="source-cart-beatport-gone" hidden></p>
-                  <div class="buy-cart-actions">
-                    <button type="button" class="btn-primary" id="source-auto-checkout-beatport" data-tooltip="Track Lab opens your Beatport cart, fills in the checkout steps, then shows you the total and asks before placing the order.">Fill in checkout for me</button>
-                    <button type="button" class="btn-secondary" id="source-open-beatport-cart" data-tooltip="Open your Beatport cart in a panel on the right and check out yourself.">Open Beatport cart</button>
-                  </div>
-                  <p class="buy-cart-note">Track Lab asks before placing the order, and shows the total first.</p>
-                </div>
-                <div class="buy-cart-download" id="source-cart-download" style="display: none;">
-                  <div>
-                    <strong id="source-cart-download-title">Checked out already?</strong>
-                    <p id="source-cart-download-text">Download what you bought into your new-music folder, ready to sort.</p>
-                  </div>
-                  <button type="button" class="btn-secondary" id="source-download-purchases" data-tooltip="Download the tracks you bought from these carts into your new-music folder.">Download my purchases</button>
-                </div>
-              </section>
+              <!-- The carts: each store's lines, checkout and the downloads (cartStage.ts) -->
+              <div id="source-cart-stage"></div>
             </div>
           </aside>
         </div>
