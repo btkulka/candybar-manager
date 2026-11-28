@@ -14,6 +14,7 @@ import type { StoreMatch } from '../types';
 import { escapeHtml, formatPriceTotal, getErrorMessage, plural, showToast } from './shared';
 import { confirmAction } from './confirmDialog';
 import { type Store, STORE_LABEL, mergeAdded, parsePriceDollars, reconcileWithCart, type CartReconcile } from './storeCart';
+import { refreshIntake } from './intake';
 
 type DownloadResult = Awaited<ReturnType<typeof window.candybar.storeDownloadPurchases>>;
 
@@ -276,6 +277,8 @@ export function createCartStage(host: CartStageHost): CartStage {
       const got = res.downloaded ?? 0;
       showToast(got === list.length ? 'success' : 'warning', got === list.length ? 'Downloads finished' : 'Some downloads are still missing',
         `${got.toLocaleString()} of ${plural(list.length, 'track')} downloaded to ${res.destDir ?? 'your new-music folder'}.`);
+      // They're in the downloads folder now, waiting to be filed.
+      void refreshIntake();
       if (host.onDownloaded?.(res, list) === 'keep') {
         render();
         host.onChange('lists');

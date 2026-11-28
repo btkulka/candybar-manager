@@ -767,6 +767,21 @@ html, body { height: 100%; overflow: clip; }
   pointer-events: none;
 }
 .subnav-link.active::after { transform: scaleX(1); }
+/* What's waiting on a tab: "Sort new music 12" (intake.ts) */
+.subnav-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: var(--accent-muted);
+  border-radius: var(--radius-pill);
+}
 
 /* A page opened from Tools: its group name is the way back. */
 .page-eyebrow.page-back {

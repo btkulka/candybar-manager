@@ -27,6 +27,7 @@ import { initUpgrade } from './renderer/upgrade';
 import { initClaude } from './renderer/claude';
 import { initUpdates } from './renderer/updates';
 import { initProfiles } from './renderer/profiles';
+import { initIntake } from './renderer/intake';
 import { isWebApp, wantsPhonePage } from './renderer/webApp';
 
 // Re-export types that were previously exported from this file
@@ -189,6 +190,7 @@ function initApp() {
   safeInit('applyHowSteps', () => applyHowSteps());
   safeInit('initConnections', initConnections);
   safeInit('initUpdates', initUpdates);
+  safeInit('initIntake', initIntake);
 
   loadConfig().catch((err) => console.error('[Renderer] loadConfig failed:', err));
   checkSpotifyConnection(false).catch((err) => console.error('[Renderer] checkSpotifyConnection failed:', err));

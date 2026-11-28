@@ -33,6 +33,8 @@
   margin-bottom: var(--space-lg);
 }
 .lib-header h2 { margin-bottom: 0; }
+/* New downloads waiting to be filed (intake.ts) */
+.lib-intake { margin-bottom: var(--space-lg); }
 .lib-check { align-items: center; gap: var(--space-md); }
 .lib-checked {
   font-size: var(--fs-small);

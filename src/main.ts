@@ -48,6 +48,8 @@ const QUIET_CHANNELS: ReadonlySet<string> = new Set([
   'get-config', 'get-config-path', 'get-library-root', 'get-cache-status', 'get-ignored-tracks', 'get-dismissed-issues',
   'saved-sources:list', 'store-login-status', 'soundcloud-sign-in-status', 'spotify-sign-in-status', 'splice-login-status',
   'get-organize-state', 'update-organize-state', 'update-check-result', 'update-health-result',
+  // Asked whenever Playlists, Library or Sort new music comes on screen.
+  'intake:count',
   'restore-list-volumes', 'diagnose-aiff-header',
   // Runs on every pause in typing in Find and buy's search box.
   'spotify-search',
@@ -111,6 +113,7 @@ import { restoreLibrary, type RestoreOptions, type RestoreReport, type RestorePr
 import { listExternalVolumes } from './lib/usbScan';
 import type { StoreMatch, StoreAccount, StoreCartCheck, SoundCloudSignIn, SpotifySignIn, UpdateState } from './types';
 import { scanTracks, updateTags, getAlbumArtFromFile, TrackInfo, UpdateTagsParams } from './lib/trackScanner';
+import { countIntakeTracks } from './lib/intakeCount';
 import { readDjTags } from './lib/djTags';
 import { diagnoseAiffHeader, repairAiffHeader, type AiffHeaderDiagnosis } from './lib/aiffRepair';
 import { scanMissingAlbumArt, type AlbumArtScanProgress } from './lib/albumArtScan';
@@ -4654,6 +4657,23 @@ handleIpc('scan-tracks', async (event, { sourceDir }: { sourceDir: string }): Pr
     throw error;
   }
 }));
+
+// How many tracks are waiting in the intake folder, for the "waiting to be
+// filed" counts. Read-only: unlike scan-tracks it moves and tidies nothing.
+handleIpc('intake:count', async (): Promise<import('./types').IntakeCount> => {
+  let folder = '';
+  try {
+    const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
+    folder = config.organizeSourceDir || '';
+    if (!folder) return { success: false, folder, count: 0, lossy: 0, error: 'No new-downloads folder is set.' };
+    const libraryRoot = await getLibraryRoot();
+    const { count, lossy } = await countIntakeTracks(folder, { protectedDirs: [getDefaultRestoreStageDir(libraryRoot)] });
+    return { success: true, folder, count, lossy };
+  } catch (error) {
+    // A missing folder is the usual case (the drive is unplugged), not a fault.
+    return { success: false, folder, count: 0, lossy: 0, error: error instanceof Error ? error.message : String(error) };
+  }
+});
 
 handleIpc('scan-missing-album-art', async (event) => {
   try {

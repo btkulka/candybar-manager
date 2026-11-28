@@ -18,6 +18,7 @@ import {
   matchPillHtml, qualityHtml, AUTO_SELECT_CONFIDENCE, revealInContent,
 } from './storeCart';
 import { createCartStage, type CartStage } from './cartStage';
+import { refreshIntake } from './intake';
 
 // Upgrade quality: the list a Rekordbox playlist gives on Get music's
 // Playlists page (getMusic.ts shows it in place of Find & buy's list, under
@@ -1238,6 +1239,7 @@ async function getFreeDownloads() {
   } finally {
     off();
     fetchingFree = false;
+    void refreshIntake();
     saveState();
     renderSteps();
   }

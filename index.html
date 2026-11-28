@@ -243,6 +243,9 @@
             </div>
           </header>
 
+          <!-- While a Find & buy list is open, this page is its last stage: the same rail (getMusic.ts) -->
+          <nav class="gm-rail" id="organize-rail" aria-label="Stages of your playlist" hidden></nav>
+
           <ol class="how-steps" data-how="organize" aria-label="How it works">
             <li><span class="how-step-num">1</span><div><strong>Check your new downloads</strong><span>Track Lab looks through the folder your new tracks land in.</span></div></li>
             <li><span class="how-step-num">2</span><div><strong>Help with anything missing</strong><span>Add an artist name or fix a file. Nothing moves yet.</span></div></li>
@@ -265,6 +268,7 @@
                   <span class="organize-folder-label">New downloads folder</span>
                   <span class="organize-folder-name" id="organize-folder-name">No folder chosen yet</span>
                   <span class="organize-folder-path" id="organize-folder-path"></span>
+                  <span class="organize-folder-waiting" id="organize-waiting" hidden></span>
                 </div>
                 <div class="organize-folder-actions">
                   <button type="button" class="btn-ghost btn-sm" id="organize-browse" data-tooltip="Pick a different folder on your computer.">Change…</button>
@@ -800,6 +804,16 @@
                 </button>
               </div>
             </header>
+
+            <!-- New downloads waiting to be filed (intake.ts): the way from here to Sort new music -->
+            <div class="callout callout--info lib-intake" id="lib-intake" role="status" hidden>
+              <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <div class="callout-body">
+                <strong id="lib-intake-title"></strong>
+                <p id="lib-intake-text"></p>
+              </div>
+              <div class="callout-actions"><button type="button" class="btn-secondary btn-sm" data-page="organize" data-tooltip="Check the new downloads and move them into your library, one folder per artist">Sort new music</button></div>
+            </div>
 
             <!-- Library drive not plugged in / no folder chosen (library.ts fills it) -->
             <div class="browse-health-summary" id="browse-health-summary" hidden></div>

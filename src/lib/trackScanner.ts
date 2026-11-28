@@ -10,6 +10,7 @@ import { safeMove, walkAudioDir, isTransientAudioName } from './fileUtils';
 import { recordWrite, statBytes } from './writeJournal';
 import { safeDelete } from './safeDelete';
 import { readDjTags } from './djTags';
+import { PROTECTED_INTAKE_DIRS } from './intakeCount';
 import { updateDownloadedTrackPath } from './db';
 import { invalidateLibraryFileLists } from './jobQueue/sharedResultStore';
 import type { TrackHealth, TrackInfo, UpdateTagsParams, ScanProgress } from '../types';
@@ -35,8 +36,6 @@ function isJunkFile(name: string): boolean {
   return name === '.DS_Store' || name.startsWith('._') || name === 'Thumbs.db' || name === 'desktop.ini' || name === 'Icon\r';
 }
 
-/** Intake subfolders a scan must never flatten or clean (restore staging, etc.). */
-const PROTECTED_INTAKE_DIRS = new Set(['restore_recovered']);
 
 /** Delete junk files and then any directory left empty, bottom-up. Returns how many items went. */
 async function removeJunkAndEmptyDirs(dir: string): Promise<number> {

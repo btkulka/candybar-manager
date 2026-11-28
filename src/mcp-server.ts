@@ -1339,9 +1339,13 @@ tool(
 
 tool(
   'scan_intake',
-  'Sort new music: scan the intake folder (or another folder) and read every track\'s tags, format and health, ready for organize_tracks and autopopulate_tags.',
-  { sourceDir: z.string().optional().describe('Default: the intake folder (organizeSourceDir) in settings') },
-  async ({ sourceDir }) => guarded(async () => {
+  'Sort new music: scan the intake folder (or another folder) and read every track\'s tags, format and health, ready for organize_tracks and autopopulate_tags. A scan pulls tracks up out of sub-folders and tidies empty ones; countOnly just says how many tracks are waiting in the intake folder (and how many of them are in its lossy folder), touching nothing.',
+  {
+    sourceDir: z.string().optional().describe('Default: the intake folder (organizeSourceDir) in settings'),
+    countOnly: z.boolean().optional().describe('Only count the tracks waiting in the intake folder; nothing is moved or read. sourceDir is ignored.'),
+  },
+  async ({ sourceDir, countOnly }) => guarded(async () => {
+    if (countOnly) return reply((await invokeApp('intake:count')).result);
     const dir = sourceDir || ((await invokeApp('get-config')).result as { organizeSourceDir?: string })?.organizeSourceDir;
     return runApp('scan-tracks', [{ sourceDir: need(dir, 'sourceDir (no intake folder is set)') }], { timeoutMs: 30 * 60_000 });
   })

@@ -6,6 +6,7 @@ import {
   type ClaudeJobHandle, type JobLogEntry,
 } from './claudeJobs';
 import { ensureSourcingReviewButton, SPINNER_SVG } from './claudeReview';
+import { refreshIntake } from './intake';
 
 // Ask Claude (the round button and its chat drawer: first-run questions, the
 // chat, and Claude's settings behind the gear), the SoundCloud downloads page under Get music (its form and results),
@@ -670,6 +671,8 @@ async function startSoundcloud(resume: boolean): Promise<void> {
   } finally {
     scJob = null;
     setScBusy(false);
+    // What the run fetched is in the downloads folder, for Sort new music.
+    void refreshIntake();
   }
 }
 

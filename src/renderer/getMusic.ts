@@ -9,9 +9,13 @@
 // Rekordbox. Each module registers a host here and calls refreshGetMusic()
 // when its list changes; this module decides which list shows and draws the
 // rail. It knows nothing else about either list.
+//
+// Find & buy's last stage, File into your library, is Get music's Sort new
+// music page. While that list is open the page carries the same rail, so
+// filing reads as the list's fourth stage and the first three are a click away.
 // ============================================================
 
-import { escapeHtml } from './shared';
+import { escapeHtml, navigateTo } from './shared';
 
 export type Flow = 'buy' | 'upgrade';
 export type Stage = 'check' | 'get' | 'download' | 'finish';
@@ -46,6 +50,7 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const hosts: Partial<Record<Flow, FlowHost>> = {};
 let active: Flow = readStored();
 let drawn = '';
+let drawnOnFilePage = '';
 let wired = false;
 
 function readStored(): Flow {
@@ -123,6 +128,30 @@ function railHtml(flow: Flow): string {
     <ol class="gm-rail-stages">${host.stages().map(stageHtml).join('')}</ol>`;
 }
 
+/** Find & buy's rail as Sort new music shows it: filing is where you are. */
+function filePageRailHtml(): string {
+  const host = hosts.buy;
+  if (!host || !hasList('buy')) return '';
+  const stages = host.stages().map((s): RailStage => (
+    s.stage === 'finish' ? { ...s, state: 'current' } : s.state === 'current' ? { ...s, state: 'todo' } : s
+  ));
+  return `
+    <div class="gm-rail-head">
+      <span class="gm-rail-title"><span class="gm-rail-flow">${FLOW_NAME.buy}</span>${escapeHtml(host.title())}</span>
+    </div>
+    <ol class="gm-rail-stages">${stages.map(stageHtml).join('')}</ol>`;
+}
+
+function refreshFilePageRail(): void {
+  const rail = document.getElementById('organize-rail');
+  if (!rail) return;
+  const html = filePageRailHtml();
+  if (html === drawnOnFilePage) return;
+  drawnOnFilePage = html;
+  rail.innerHTML = html;
+  rail.hidden = !html;
+}
+
 /** Show the right list and redraw the rail. Cheap to call after any change. */
 export function refreshGetMusic(): void {
   const page = document.getElementById('page-source');
@@ -140,7 +169,16 @@ export function refreshGetMusic(): void {
       const stage = target.closest<HTMLButtonElement>('[data-gm-stage]')?.dataset.gmStage as Stage | undefined;
       if (stage) hosts[shownFlow()]?.goTo(stage);
     });
+    // On Sort new music, an earlier stage goes back to the list and opens it there.
+    document.getElementById('organize-rail')?.addEventListener('click', (e) => {
+      const stage = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-gm-stage]')?.dataset.gmStage as Stage | undefined;
+      if (!stage || stage === 'finish') return;
+      void navigateTo('source');
+      showFlow('buy');
+      hosts.buy?.goTo(stage);
+    });
   }
+  refreshFilePageRail();
 
   const html = railHtml(flow);
   if (html === drawn) return;

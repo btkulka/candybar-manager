@@ -516,6 +516,18 @@ export type LibraryMatchedRow = {
   restore?: { match: import('./lib/qobuzCart').QobuzCartMatch; probable?: LibraryProbableRow; ticked?: boolean; at?: number };
 };
 
+/** intake:count: how many tracks are waiting in the new-downloads folder for
+ *  Sort new music, read without moving anything. `lossy` of them sit in its
+ *  `lossy` folder, set aside as not full quality. */
+export type IntakeCount = {
+  success: boolean;
+  folder: string;
+  count: number;
+  lossy: number;
+  /** Why it couldn't be read (the drive is unplugged, no folder chosen). */
+  error?: string;
+};
+
 /** A library track as the "I have it" picker on Find & buy shows it. */
 export type LibraryPickTrack = {
   artist: string;

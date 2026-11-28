@@ -81,6 +81,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* How many tracks are waiting in the folder (intake.ts) */
+.organize-folder-waiting {
+  margin-top: 4px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent);
+}
 
 .organize-folder-actions {
   display: flex;

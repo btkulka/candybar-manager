@@ -4,6 +4,7 @@ import type {
   SoundCloudSignIn,
   ScriptOutput,
   TrackInfo,
+  IntakeCount,
   AlbumArtMissingTrack,
   AlbumArtScanProgress,
   UpdateTagsParams,
@@ -107,6 +108,9 @@ contextBridge.exposeInMainWorld('candybar', {
   // Track scanning and organization
   scanTracks: (sourceDir: string): Promise<TrackInfo[]> =>
     ipcRenderer.invoke('scan-tracks', { sourceDir }),
+  // How many tracks are waiting in the new-downloads folder. Only reads it.
+  intakeCount: (): Promise<IntakeCount> =>
+    ipcRenderer.invoke('intake:count'),
   onScanProgress: (callback: (payload: ScanProgress) => void): (() => void) =>
     subscribe('scan-progress', callback),
   autopopulateTracks: (tracks: Array<{ filePath: string; title: string; artist: string; album: string; year: string; genre: string; label: string; key: string; bpm: string; remixer: string; hasAlbumArt: boolean }>, force = false): Promise<Array<{ filePath: string; updated: boolean; fieldsPopulated: string[]; error?: string }>> =>

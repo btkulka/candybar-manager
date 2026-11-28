@@ -213,6 +213,7 @@ declare global {
       onOutput: (callback: (payload: ScriptOutput) => void) => void;
       onCheckProgress: (callback: (payload: CheckProgress) => void) => void;
       scanTracks: (sourceDir: string) => Promise<TrackInfo[]>;
+      intakeCount: () => Promise<import('../types').IntakeCount>;
       onScanProgress: (callback: (payload: ScanProgress) => void) => () => void;
       autopopulateTracks: (tracks: Array<{ filePath: string; title: string; artist: string; album: string; year: string; genre: string; label: string; key: string; bpm: string; remixer: string; hasAlbumArt: boolean }>, force?: boolean) =>
         Promise<Array<{ filePath: string; updated: boolean; fieldsPopulated: string[]; error?: string }>>;

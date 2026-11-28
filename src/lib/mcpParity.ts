@@ -134,6 +134,7 @@ export const PARITY: Record<string, readonly string[] | string> = {
 
   // Tracks and files
   'scan-tracks': ['scan_intake'],
+  'intake:count': ['scan_intake'],
   'get-track-info': ['track_info'],
   'get-track-album-art': ['track_info'],
   'update-track-tags': ['update_track_tags'],

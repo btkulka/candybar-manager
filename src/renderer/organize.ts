@@ -9,6 +9,7 @@ import { addConversionTask, updateConversionTask } from './activity';
 import { playFile } from './player';
 import { pushFloatingConsole } from './settings';
 import { autoRefreshLibrary } from './library';
+import { refreshIntake } from './intake';
 
 // "Sort new music": one button checks the downloads folder (already known from
 // setup), one list shows what's ready and what needs help (with the fix right
@@ -706,6 +707,7 @@ async function pickFolder() {
   clearFolderProblem();
   if (emptyEl) emptyEl.hidden = true;
   refreshFolderDisplay();
+  void refreshIntake();
 }
 
 function setResultsVisible(visible: boolean) {
@@ -1251,6 +1253,7 @@ async function handleScanTracks() {
     scanTracksBtn.disabled = false;
     scanPipelineRunning = false;
     if (tracks.length) renderTrackList(); else updateRunButton();
+    void refreshIntake();
   }
 }
 
@@ -1468,6 +1471,8 @@ async function runOrganizeHandler() {
     moveRunning = false;
     scanTracksBtn.disabled = false;
     renderTrackList();
+    // What moved has left the downloads folder.
+    void refreshIntake();
   }
 }
 
