@@ -114,8 +114,10 @@ function migrateConfig(config: AppConfig): AppConfig {
     out.activeTab = 'library';
   }
   // The Claude skills page went away; what it kept (SoundCloud downloads) is
-  // the 'soundcloud' page under Get music.
+  // the 'soundcloud' page under Get music. Upgrade quality is a list on the
+  // Playlists page ('source'), which remembers which of its lists was showing.
   if (out.activeTab === 'claude') out.activeTab = 'soundcloud';
+  if (out.activeTab === 'upgrade') out.activeTab = 'source';
 
   // Migrate legacy single-account credentials into account arrays.
   // The 'legacy' id is preserved so the existing electron session partition (persist:qobuz /

@@ -970,9 +970,10 @@ export function showContextMenu(x: number, y: number, items: ContextMenuItem[]) 
 // "Get music" is a group of pages with tabs across the top of each, and
 // "Tools" is a page whose cards open pages of their own.
 
-/** Pages that share one side nav link, in tab order. */
+/** Pages that share one side nav link, in tab order. ('source' is Playlists:
+ *  Find & buy, and Upgrade quality for a Rekordbox playlist; see getMusic.ts.) */
 const PAGE_GROUPS: Record<string, readonly string[]> = {
-  'get-music': ['source', 'upgrade', 'soundcloud', 'organize'],
+  'get-music': ['source', 'soundcloud', 'organize'],
 };
 /** Pages opened from another page, whose side nav link they light up. */
 const PAGE_PARENT: Record<string, string> = {
@@ -1001,8 +1002,8 @@ function mountSubnavs(): void {
   }
 }
 
-/** The page a group's side nav link opens: the one last used, when it can
- *  still be opened (Upgrade quality goes away with Rekordbox off). */
+/** The page a group's side nav link opens: the one last used, when its tab
+ *  can still be opened. */
 function groupLanding(group: string): string {
   const pages = PAGE_GROUPS[group] ?? [];
   const usable = (key: string) => {

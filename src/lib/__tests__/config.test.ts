@@ -53,14 +53,14 @@ describe('config activeTab', () => {
   });
 
   it('sends a saved page that no longer exists to the page that took it over', async () => {
-    for (const [saved, now] of [['health', 'library'], ['browse', 'library'], ['claude', 'soundcloud']]) {
+    for (const [saved, now] of [['health', 'library'], ['browse', 'library'], ['claude', 'soundcloud'], ['upgrade', 'source']]) {
       await fs.writeFile(configPath, JSON.stringify({ activeTab: saved }));
       expect((await readConfig(configPath)).activeTab, saved).toBe(now);
     }
   });
 
   it('leaves the pages that still exist alone', async () => {
-    for (const page of ['library', 'source', 'upgrade', 'organize', 'usb-health', 'tools', 'restore', 'splice-recovery', 'soundcloud']) {
+    for (const page of ['library', 'source', 'organize', 'usb-health', 'tools', 'restore', 'splice-recovery', 'soundcloud']) {
       await fs.writeFile(configPath, JSON.stringify({ activeTab: page }));
       expect((await readConfig(configPath)).activeTab).toBe(page);
     }

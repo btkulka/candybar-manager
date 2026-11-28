@@ -3,6 +3,7 @@ import type { AppConfig, SoundCloudSignIn, StoreAccount } from '../types';
 import { showToast, getValue, setValue, getErrorMessage, setActiveTab, requestOpenSetup, checkSoundCloudConnection } from './shared';
 import { autoRefreshLibrary } from './library';
 import { confirmAction, confirmChoice } from './confirmDialog';
+import { refreshGetMusic } from './getMusic';
 
 type StoreService = 'qobuz' | 'beatport';
 /** The Rekordbox safety-backup folder comes with the upgrade swap engine. */
@@ -74,9 +75,12 @@ export function setRekordboxEnabled(enabled: boolean): void {
 }
 
 export function applyRekordboxVisibility(enabled: boolean): void {
-  // Upgrade quality's tab, the Restore card and Rekordbox repair on Tools are
-  // marked data-needs-rekordbox; the stylesheet hides them with this class.
+  // The Rekordbox row of "Add a playlist", Upgrade quality's list, the Restore
+  // card and Rekordbox repair on Tools are marked data-needs-rekordbox; the
+  // stylesheet hides them with this class.
   document.body.classList.toggle('no-rekordbox', !enabled);
+  // Playlists falls back to Find & buy's list while Upgrade quality's is away.
+  refreshGetMusic();
 
   const settingsNavItem = document.getElementById('settings-nav-rekordbox');
   if (settingsNavItem) settingsNavItem.style.display = enabled ? '' : 'none';
@@ -87,8 +91,7 @@ export function applyRekordboxVisibility(enabled: boolean): void {
   // If the user is currently on a Rekordbox-only page and rekordbox just got
   // disabled, bounce them to a safe default so they're not stuck on a hidden page.
   if (!enabled) {
-    const onHiddenPage = ['page-restore', 'page-upgrade']
-      .some(id => document.getElementById(id)?.classList.contains('active'));
+    const onHiddenPage = document.getElementById('page-restore')?.classList.contains('active');
     if (onHiddenPage) setActiveTab('organize');
   }
 

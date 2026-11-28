@@ -4,7 +4,8 @@ import type {
   CsvPreview, StoreMatch, LibraryMatchedRow, LibraryProbableRow, SourcePlaylistInfo,
   SavedSource, SavedSourceCounts, SavedSourceInput, SavedSourceKind, SourcingFinderSummary, LibraryPickTrack,
 } from '../types';
-import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, formatPriceTotal, isReleaseMatch, requestOpenSettings } from './shared';
+import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, formatPriceTotal, isReleaseMatch, requestOpenSettings, navigateTo } from './shared';
+import { registerFlow, refreshGetMusic, showFlow, showFlowOrPicker, type RailStage } from './getMusic';
 import { gateEmailFieldHtml, fillGateEmailField, commitGateEmail } from './gateEmail';
 import { confirmAction } from './confirmDialog';
 import { renderSourceInput, SOURCE_KIND_ICONS } from './sourceInputTemplate';
@@ -383,6 +384,41 @@ function syncAddStrip(): void {
   else if (listShown) buyBar.style.display = '';
   updateRunButton();
   renderSaved();
+  refreshGetMusic();
+}
+
+// ========== The page's stage rail (getMusic.ts) ==========
+
+/** The list's name for the rail: "Warm-up set · 42 tracks". */
+function listTitle(): string {
+  if (searching && !resultsShown()) return runPlaylistInfo?.name ? `Checking ${runPlaylistInfo.name}…` : 'Checking a playlist…';
+  const total = matches.length + libraryMatched.length;
+  const name = sessionSources.length > 1
+    ? `${sessionSources.length} playlists together`
+    : currentPlaylistInfo?.name || sessionSources[0]?.name || 'Your list';
+  return `${name} · ${plural(total, 'track')}`;
+}
+
+function railStages(): RailStage[] {
+  const listed = resultsShown() && !searching;
+  const total = matches.length + libraryMatched.length;
+  const ticked = selectedForCart('qobuz').length + selectedForCart('beatport').length;
+  const free = freeTicked().length;
+  const added = lastAddedQobuz.length + lastAddedBeatport.length;
+  const gone = cartView('qobuz').gone.length + cartView('beatport').gone.length;
+  // Still something to get while anything is ticked, or nothing is in a cart yet.
+  const getting = ticked + free > 0 || added === 0;
+  return [
+    { stage: 'check', label: 'Check', state: searching ? 'current' : 'done',
+      note: searching ? 'Checking…' : `${plural(total, 'track')} checked` },
+    { stage: 'get', label: 'Get', state: !listed ? 'locked' : getting ? 'current' : 'done',
+      note: free > 0 ? `${plural(free, 'free download')} to get`
+        : ticked > 0 ? `${ticked.toLocaleString()} ticked to buy`
+        : added > 0 ? `${added.toLocaleString()} in your carts` : 'Nothing ticked' },
+    { stage: 'download', label: 'Download', state: !listed || added === 0 ? 'locked' : getting ? 'todo' : 'current',
+      note: added === 0 ? 'After you check out' : gone > 0 ? `${gone.toLocaleString()} left your carts` : 'Check out, then download' },
+    { stage: 'finish', label: 'File into your library', state: listed ? 'todo' : 'locked', note: 'Sort new music' },
+  ];
 }
 
 /** Reopen the picker above the current list, optionally on one source type;
@@ -1729,6 +1765,7 @@ function selectedForCart(store: Store): StoreMatch[] {
 /** "12 tracks are in your carts" — the moment after adding, with the way to
  *  check out. Hidden until Track Lab has put something in a cart. */
 function renderCartHero() {
+  refreshGetMusic();
   const hero = document.getElementById('source-cart-hero');
   if (!hero) return;
   const q = cartView('qobuz');
@@ -2037,6 +2074,7 @@ async function runSearch(spec?: SourceSpec): Promise<boolean> {
   // One run at a time: two would interleave progress on the shared channels
   // and race to write the results.
   searching = true;
+  showFlow('buy');
   runPlaylistInfo = null;
   hideRunError();
   setStatus('Checking…');
@@ -2460,6 +2498,10 @@ export function initSource() {
         previewStatusText: 'source-csv-preview-status-text',
       },
     });
+    // The Rekordbox row (static markup after the slot, since upgrade.ts binds
+    // it at load) sits above the card's closing note.
+    const note = slot.querySelector('.buy-add-note');
+    if (note) inputBar.appendChild(note);
   }
 
   runError = document.createElement('div');
@@ -2624,6 +2666,8 @@ export function initSource() {
   });
   document.getElementById('source-append-cancel')?.addEventListener('click', cancelAppend);
   document.getElementById('source-new-list')?.addEventListener('click', () => void confirmClearResults());
+  // Upgrade quality's list if there is one, else the picker on its Rekordbox row.
+  document.getElementById('source-upgrade-open')?.addEventListener('click', () => showFlowOrPicker('upgrade', 'upgrade-playlist'));
 
   // Open a cart in the store panel. Close the drawer first: its scrim would
   // otherwise sit over the app, and the panel replaces it.
@@ -2855,6 +2899,20 @@ export function initSource() {
   // Persist the list on screen across reloads, and bring it back now.
   window.addEventListener('beforeunload', saveSourcesState);
   restoreSourcesState();
+  registerFlow('buy', {
+    hasList: () => resultsShown() || searching,
+    title: listTitle,
+    stages: railStages,
+    goTo: (stage) => {
+      if (stage === 'download') openCartDrawer();
+      else if (stage === 'finish') void navigateTo('organize');
+      else revealInContent(stage === 'check' ? resultsSection : groupsContainer, 'start');
+    },
+    openPicker: () => {
+      if (resultsShown()) beginAppend();
+      else revealInContent(inputBar);
+    },
+  });
   void loadSaved();
   // A saved list of what was added can be days old: read the real carts so
   // the "in your carts" banner says what's actually there.

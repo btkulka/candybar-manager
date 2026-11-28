@@ -50,7 +50,7 @@
           <div class="profile-menu" id="profile-menu" role="menu" aria-label="Profiles" hidden></div>
         </div>
         <nav class="topbar-nav">
-          <!-- Get music is four pages under one link: the tabs at the top of each
+          <!-- Get music is three pages under one link: the tabs at the top of each
                (the subnav-get-music template below) move between them. -->
           <button class="nav-link" data-page-group="get-music" data-tooltip-pos="right" data-tooltip="See what a playlist is missing, buy or download it in full quality, and file it into your library">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -228,8 +228,7 @@
         <!-- Get music's tabs. shared.ts puts a copy at the top of each page named here. -->
         <template id="subnav-get-music">
           <nav class="subnav" aria-label="Get music">
-            <button type="button" class="subnav-link" data-page="source" data-tooltip="Add a playlist to see which tracks you don't have yet, and where to buy them in full quality">Find &amp; buy</button>
-            <button type="button" class="subnav-link" data-page="upgrade" data-needs-rekordbox data-tooltip="Swap the MP3s and streaming tracks in a Rekordbox playlist for full-quality files, keeping your cue points">Upgrade quality</button>
+            <button type="button" class="subnav-link" data-page="source" data-tooltip="Add a playlist to see which tracks you don't have yet and get them in full quality, or upgrade the MP3s in a Rekordbox playlist">Playlists</button>
             <button type="button" class="subnav-link" data-page="soundcloud" data-tooltip="Fetch the free downloads from your SoundCloud likes or a set">SoundCloud downloads</button>
             <button type="button" class="subnav-link" data-page="organize" data-tooltip="Move new downloads into your library, one folder per artist">Sort new music</button>
           </nav>
@@ -368,20 +367,22 @@
 
         </div>
 
-        <!-- Find and buy tracks: a playlist → what you already own → full-quality copies in your store carts -->
+        <!-- Playlists (Find & buy, and Upgrade quality for a Rekordbox playlist): a playlist → what you already own →
+             full-quality copies, free or in your store carts → filed into the library or swapped into Rekordbox.
+             source.ts and upgrade.ts each own a list; getMusic.ts shows one at a time under a shared stage rail. -->
         <div class="page" id="page-source">
           <header class="page-header">
             <div class="page-header-text">
               <p class="page-eyebrow">Get music</p>
-              <h2>Find and buy tracks</h2>
-              <p>Add a playlist and Track Lab shows which tracks you already own, then finds the rest in full quality on Qobuz and Beatport so you can buy them.</p>
+              <h2>Get a playlist in full quality</h2>
+              <p>Add a playlist and Track Lab shows which tracks you already own, then finds the rest in full quality: free downloads first, then Qobuz and Beatport. Start from one of your Rekordbox playlists and it swaps the MP3s for the full-quality files.</p>
             </div>
           </header>
 
           <ol class="how-steps" data-how="source" aria-label="How it works">
-            <li><span class="how-step-num">1</span><div><strong>Add a playlist</strong><span>A Spotify playlist, a SoundCloud set or a spreadsheet</span></div></li>
-            <li><span class="how-step-num">2</span><div><strong>See what you already own</strong><span>Track Lab checks it against your Rekordbox collection</span></div></li>
-            <li><span class="how-step-num">3</span><div><strong>Put the rest in your store carts</strong><span>Full-quality copies only. Nothing is bought until you check out.</span></div></li>
+            <li><span class="how-step-num">1</span><div><strong>Add a playlist</strong><span>From Spotify, SoundCloud, a spreadsheet or Rekordbox</span></div></li>
+            <li><span class="how-step-num">2</span><div><strong>Get what you don't have</strong><span>Free downloads first, then full-quality copies in your store carts. Nothing is bought until you check out.</span></div></li>
+            <li><span class="how-step-num">3</span><div><strong>Download and file them</strong><span>Into your library, or swapped into Rekordbox with your cues kept</span></div></li>
             <button type="button" class="how-steps-close" aria-label="Hide these steps" data-tooltip="Hide these steps">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
@@ -406,6 +407,22 @@
                 </div>
               </div>
               <div id="source-source-slot"></div>
+              <!-- A Rekordbox playlist is a source too (upgrade.ts): full-quality copies of
+                   its MP3s and streaming tracks, swapped in at the end. -->
+              <div class="buy-rb" id="upgrade-pick-body" data-needs-rekordbox>
+                <label class="buy-rb-label" for="upgrade-playlist">
+                  <svg class="buy-kind-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
+                  <span>Or upgrade one of your Rekordbox playlists: full-quality copies of its MP3s and streaming tracks, swapped in with your cue points kept.</span>
+                </label>
+                <div class="input-row upg-picker">
+                  <select id="upgrade-playlist" disabled>
+                    <option value="">Reading your playlists…</option>
+                  </select>
+                  <button type="button" class="btn-ghost btn-sm" id="upgrade-refresh" data-tooltip="Read the playlists from Rekordbox again">Look again</button>
+                  <button type="button" class="btn-secondary" id="upgrade-run" disabled data-tooltip="Read the playlist and look for full-quality copies: free on SoundCloud or Bandcamp first, then on Qobuz and Beatport. Nothing is bought and Rekordbox isn't changed." data-tooltip-disabled="Choose a Rekordbox playlist first">Find upgrades</button>
+                </div>
+                <p class="field-help" id="upgrade-hint">Reading your Rekordbox collection…</p>
+              </div>
             </section>
 
             <!-- Every playlist / set / spreadsheet that's been checked (candybar.db saved_sources) -->
@@ -420,11 +437,19 @@
               <ul class="buy-saved-list" id="source-saved-list"></ul>
             </section>
 
+            <!-- The stages of the list on screen: Check, Get, Download, then File into
+                 the library or Replace in Rekordbox (getMusic.ts draws it). -->
+            <nav class="gm-rail" id="get-music-rail" aria-label="Stages" hidden></nav>
+
             <!-- Shown above the results while the picker is collapsed -->
             <div class="buy-add-strip" id="source-add-strip" style="display: none;">
               <button type="button" class="btn-ghost btn-sm" data-add-source="any" data-tooltip="Merge another Spotify playlist, SoundCloud set or spreadsheet into the tracks below, without repeats.">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Add another playlist
+              </button>
+              <button type="button" class="btn-ghost btn-sm" id="source-upgrade-open" data-needs-rekordbox data-tooltip="Full-quality copies of the MP3s and streaming tracks in one of your Rekordbox playlists, swapped in with your cue points kept. This list stays as it is.">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
+                Upgrade a Rekordbox playlist
               </button>
               <button type="button" class="btn-ghost btn-sm buy-new-list" id="source-new-list" data-tooltip="Put this list away and go back to your playlists. Your store carts stay as they are.">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
@@ -505,6 +530,119 @@
               <div class="empty-state" id="source-empty" style="display: none;"></div>
             </section>
 
+            <!-- Upgrade quality: the list a Rekordbox playlist gives (upgrade.ts), shown in
+                 place of the playlist list above. Same stages, and the last one swaps the
+                 files in Rekordbox, cues and all. -->
+            <div class="upg-flow" id="upgrade-flow" data-needs-rekordbox>
+              <div class="buy-add-strip" id="upgrade-strip">
+                <button type="button" class="btn-ghost btn-sm" id="upgrade-pick-another" data-tooltip="Choose a different playlist. This list stays as it is until you check another Rekordbox playlist.">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  Pick another playlist
+                </button>
+                <button type="button" class="btn-ghost btn-sm buy-new-list" id="upgrade-clear" hidden data-tooltip="Clear this list and its ticks. Your carts, files and Rekordbox aren't touched.">Put these results away</button>
+              </div>
+
+              <!-- Check progress -->
+              <section class="card buy-progress" id="upgrade-progress" aria-live="polite" style="display: none;">
+                <div class="buy-progress-head">
+                  <svg class="buy-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.2"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>
+                  <div class="buy-progress-text">
+                    <h3 id="upgrade-progress-message">Reading the playlist from Rekordbox…</h3>
+                    <p class="card-desc" id="upgrade-progress-sub">Then Track Lab looks for free copies on SoundCloud and Bandcamp, then on Qobuz and Beatport.</p>
+                  </div>
+                </div>
+                <div class="buy-meter"><div class="buy-meter-fill" id="upgrade-progress-bar" style="width: 0%"></div></div>
+                <div class="buy-progress-meta"><span id="upgrade-progress-count"></span><span id="upgrade-progress-percent"></span></div>
+              </section>
+
+              <!-- Step 2: what can be upgraded (pick the ones to buy) -->
+              <section class="card step-card upg-step is-locked" id="upgrade-step-review" data-step="review" aria-labelledby="upgrade-step-review-title">
+                <div class="step-card-head">
+                  <span class="step-num">2</span>
+                  <div>
+                    <h3 id="upgrade-step-review-title">See what can be upgraded</h3>
+                    <p class="card-desc" id="upgrade-step-review-desc"></p>
+                  </div>
+                  <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="review" hidden>Show</button></div>
+                </div>
+                <div class="upg-step-body" id="upgrade-results" style="display: none;">
+                  <div id="upgrade-playlist-card"></div>
+                  <div class="buy-summary" id="upgrade-summary"></div>
+                  <div class="buy-toolbar">
+                    <label class="buy-filter">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <span class="sr-only">Find a track in this playlist</span>
+                      <input type="search" id="upgrade-search" placeholder="Find a track by artist or title" />
+                    </label>
+                  </div>
+                  <div class="buy-groups" id="upgrade-groups"></div>
+                  <div id="upgrade-cart-add-progress" class="callout callout--info buy-cart-progress" role="status" style="display: none;">
+                    <svg class="callout-icon buy-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.2"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>
+                    <div class="callout-body">
+                      <strong>Adding to your <span id="upgrade-cart-add-store">Qobuz</span> cart · <span id="upgrade-cart-add-count">0 of 0</span></strong>
+                      <p id="upgrade-cart-add-message">Signing in…</p>
+                      <div class="buy-meter buy-meter--sm"><div class="buy-meter-fill" id="upgrade-cart-add-bar" style="width: 0%"></div></div>
+                    </div>
+                  </div>
+                  <div class="card-actions upg-buy-row" id="upgrade-buybar">
+                    <div class="upg-buy-text">
+                      <strong id="upgrade-buybar-n">No tracks selected</strong>
+                      <span class="buy-bar-split"><span id="upgrade-buybar-qobuz"></span><span id="upgrade-buybar-beatport"></span></span>
+                    </div>
+                    <button type="button" class="btn-ghost btn-sm" id="upgrade-skip-to-swap" data-tooltip="Already bought the full-quality files? Go straight to replacing them in Rekordbox.">I already have the files</button>
+                    <button type="button" class="btn-primary" id="upgrade-add-to-cart" data-tooltip="Put the ticked full-quality copies in your Qobuz and Beatport carts. Nothing is bought until you check out." data-tooltip-disabled="Tick at least one track first">Add to carts</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Step 3: buy them (check out, then download) -->
+              <section class="card step-card upg-step is-locked" id="upgrade-step-buy" data-step="buy" aria-labelledby="upgrade-step-buy-title">
+                <div class="step-card-head">
+                  <span class="step-num">3</span>
+                  <div>
+                    <h3 id="upgrade-step-buy-title">Buy them</h3>
+                    <p class="card-desc" id="upgrade-step-buy-desc">Add tracks to your carts first.</p>
+                  </div>
+                  <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="buy" hidden>Show</button></div>
+                </div>
+                <div class="upg-step-body" id="upgrade-buy-body" style="display: none;">
+                  <p class="upg-lead" id="upgrade-cart-summary"></p>
+                  <ol class="upg-substeps">
+                    <li>
+                      <strong>Check out in the store</strong>
+                      <span>Open each cart in the panel on the right and pay there.</span>
+                      <div class="upg-substep-actions">
+                        <button type="button" class="btn-secondary btn-sm" id="upgrade-open-qobuz" style="display: none;" data-tooltip="Open your Qobuz cart in a panel on the right and check out.">Open Qobuz cart</button>
+                        <button type="button" class="btn-secondary btn-sm" id="upgrade-open-beatport" style="display: none;" data-tooltip="Open your Beatport cart in a panel on the right and check out.">Open Beatport cart</button>
+                      </div>
+                    </li>
+                    <li>
+                      <strong>Download what you bought</strong>
+                      <span>Track Lab downloads them into your new-music folder and remembers which track each one replaces.</span>
+                    </li>
+                  </ol>
+                  <p class="field-help" id="upgrade-download-result" hidden></p>
+                  <div class="card-actions">
+                    <span class="card-actions-note">Do this after you've checked out.</span>
+                    <button type="button" class="btn-primary" id="upgrade-download" data-tooltip="Download the tracks you bought from these carts into your new-music folder.">Download my purchases</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Step 4: replace them in Rekordbox (the swap engine) -->
+              <section class="card step-card upg-step is-locked" id="upgrade-step-swap" data-step="swap" aria-labelledby="upgrade-step-swap-title">
+                <div class="step-card-head">
+                  <span class="step-num">4</span>
+                  <div>
+                    <h3 id="upgrade-step-swap-title">Replace them in Rekordbox</h3>
+                    <p class="card-desc" id="upgrade-step-swap-desc">Track Lab points each track in Rekordbox at its new full-quality file. Cue points, beatgrid, play count, date added, rating, My Tags and playlists all stay.</p>
+                  </div>
+                  <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="swap" hidden>Show</button></div>
+                </div>
+                <div class="upg-step-body" id="upgrade-swap" style="display: none;"></div>
+              </section>
+            </div>
+
           </div>
 
           <!-- Sticky buy bar: what's ticked, and the one action -->
@@ -572,159 +710,6 @@
               </section>
             </div>
           </aside>
-        </div>
-
-        <!-- Upgrade track quality: a Rekordbox playlist → full-quality copies of its MP3 / streaming tracks → swapped in, cues and all -->
-        <div class="page" id="page-upgrade">
-          <header class="page-header">
-            <div class="page-header-text">
-              <p class="page-eyebrow">Get music</p>
-              <h2>Upgrade track quality</h2>
-              <p>Swap the MP3s and streaming tracks in a Rekordbox playlist for full-quality files. Your cue points, play counts, date added, ratings and playlists stay as they are.</p>
-            </div>
-          </header>
-
-          <ol class="how-steps" data-how="upgrade" aria-label="How it works">
-            <li><span class="how-step-num">1</span><div><strong>Pick a playlist</strong><span>Track Lab finds the tracks that aren't full quality yet</span></div></li>
-            <li><span class="how-step-num">2</span><div><strong>Get full-quality copies</strong><span>Free on SoundCloud or Bandcamp first, then from Qobuz or Beatport. Nothing is bought until you check out.</span></div></li>
-            <li><span class="how-step-num">3</span><div><strong>Replace them in Rekordbox</strong><span>A backup is saved first. Cues, plays and playlists stay.</span></div></li>
-            <button type="button" class="how-steps-close" aria-label="Hide these steps" data-tooltip="Hide these steps">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </ol>
-
-          <!-- Step 1: pick a playlist -->
-          <section class="card step-card upg-step is-current" id="upgrade-step-pick" data-step="pick" aria-labelledby="upgrade-step-pick-title">
-            <div class="step-card-head">
-              <span class="step-num">1</span>
-              <div>
-                <h3 id="upgrade-step-pick-title">Pick a Rekordbox playlist</h3>
-                <p class="card-desc" id="upgrade-step-pick-desc">Track Lab reads it and finds the tracks you only have as an MP3, AAC or streaming link. Nothing in Rekordbox changes.</p>
-              </div>
-              <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="pick" hidden>Pick another</button></div>
-            </div>
-            <div class="upg-step-body" id="upgrade-pick-body">
-              <div class="field">
-                <label for="upgrade-playlist">Playlist</label>
-                <div class="input-row upg-picker">
-                  <select id="upgrade-playlist" disabled>
-                    <option value="">Reading your playlists…</option>
-                  </select>
-                  <button type="button" class="btn-secondary" id="upgrade-refresh" data-tooltip="Read the playlist list from Rekordbox again">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                    Look again
-                  </button>
-                </div>
-                <p class="field-help" id="upgrade-hint">Reading your Rekordbox collection…</p>
-              </div>
-              <div class="card-actions">
-                <span class="card-actions-note">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  Only reading. Nothing is bought and Rekordbox isn't changed.
-                </span>
-                <button type="button" class="btn-ghost" id="upgrade-clear" hidden data-tooltip="Put away the playlist below and everything picked for it. Nothing is bought, deleted or changed.">Put these results away</button>
-                <button type="button" class="btn-primary" id="upgrade-run" disabled data-tooltip="Check each track's file type, then look for full-quality copies of the MP3 and streaming ones: free on SoundCloud and Bandcamp first, then for sale on Qobuz and Beatport." data-tooltip-disabled="Pick a playlist first">Check this playlist</button>
-              </div>
-            </div>
-            <div class="upg-progress" id="upgrade-progress" aria-live="polite" style="display: none;">
-              <div class="buy-progress-head">
-                <svg class="buy-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.2"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>
-                <div class="buy-progress-text">
-                  <h3 id="upgrade-progress-message">Reading the playlist from Rekordbox…</h3>
-                  <p class="card-desc" id="upgrade-progress-sub">Then Track Lab looks for free copies on SoundCloud and Bandcamp, then on Qobuz and Beatport.</p>
-                </div>
-              </div>
-              <div class="buy-meter"><div class="buy-meter-fill" id="upgrade-progress-bar" style="width: 0%"></div></div>
-              <div class="buy-progress-meta"><span id="upgrade-progress-count"></span><span id="upgrade-progress-percent"></span></div>
-            </div>
-          </section>
-
-          <!-- Step 2: what can be upgraded (pick the ones to buy) -->
-          <section class="card step-card upg-step is-locked" id="upgrade-step-review" data-step="review" aria-labelledby="upgrade-step-review-title">
-            <div class="step-card-head">
-              <span class="step-num">2</span>
-              <div>
-                <h3 id="upgrade-step-review-title">See what can be upgraded</h3>
-                <p class="card-desc" id="upgrade-step-review-desc">Check a playlist first.</p>
-              </div>
-              <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="review" hidden>Show</button></div>
-            </div>
-            <div class="upg-step-body" id="upgrade-results" style="display: none;">
-              <div id="upgrade-playlist-card"></div>
-              <div class="buy-summary" id="upgrade-summary"></div>
-              <div class="buy-toolbar">
-                <label class="buy-filter">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <span class="sr-only">Find a track in this playlist</span>
-                  <input type="search" id="upgrade-search" placeholder="Find a track by artist or title" />
-                </label>
-              </div>
-              <div class="buy-groups" id="upgrade-groups"></div>
-              <div id="upgrade-cart-add-progress" class="callout callout--info buy-cart-progress" role="status" style="display: none;">
-                <svg class="callout-icon buy-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity="0.2"/><path d="M12 3a9 9 0 0 1 9 9" stroke-linecap="round"/></svg>
-                <div class="callout-body">
-                  <strong>Adding to your <span id="upgrade-cart-add-store">Qobuz</span> cart · <span id="upgrade-cart-add-count">0 of 0</span></strong>
-                  <p id="upgrade-cart-add-message">Signing in…</p>
-                  <div class="buy-meter buy-meter--sm"><div class="buy-meter-fill" id="upgrade-cart-add-bar" style="width: 0%"></div></div>
-                </div>
-              </div>
-              <div class="card-actions upg-buy-row" id="upgrade-buybar">
-                <div class="upg-buy-text">
-                  <strong id="upgrade-buybar-n">No tracks selected</strong>
-                  <span class="buy-bar-split"><span id="upgrade-buybar-qobuz"></span><span id="upgrade-buybar-beatport"></span></span>
-                </div>
-                <button type="button" class="btn-ghost btn-sm" id="upgrade-skip-to-swap" data-tooltip="Already bought the full-quality files? Go straight to replacing them in Rekordbox.">I already have the files</button>
-                <button type="button" class="btn-primary" id="upgrade-add-to-cart" data-tooltip="Put the ticked full-quality copies in your Qobuz and Beatport carts. Nothing is bought until you check out." data-tooltip-disabled="Tick at least one track first">Add to carts</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Step 3: buy them (check out, then download) -->
-          <section class="card step-card upg-step is-locked" id="upgrade-step-buy" data-step="buy" aria-labelledby="upgrade-step-buy-title">
-            <div class="step-card-head">
-              <span class="step-num">3</span>
-              <div>
-                <h3 id="upgrade-step-buy-title">Buy them</h3>
-                <p class="card-desc" id="upgrade-step-buy-desc">Add tracks to your carts first.</p>
-              </div>
-              <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="buy" hidden>Show</button></div>
-            </div>
-            <div class="upg-step-body" id="upgrade-buy-body" style="display: none;">
-              <p class="upg-lead" id="upgrade-cart-summary"></p>
-              <ol class="upg-substeps">
-                <li>
-                  <strong>Check out in the store</strong>
-                  <span>Open each cart in the panel on the right and pay there.</span>
-                  <div class="upg-substep-actions">
-                    <button type="button" class="btn-secondary btn-sm" id="upgrade-open-qobuz" style="display: none;" data-tooltip="Open your Qobuz cart in a panel on the right and check out.">Open Qobuz cart</button>
-                    <button type="button" class="btn-secondary btn-sm" id="upgrade-open-beatport" style="display: none;" data-tooltip="Open your Beatport cart in a panel on the right and check out.">Open Beatport cart</button>
-                  </div>
-                </li>
-                <li>
-                  <strong>Download what you bought</strong>
-                  <span>Track Lab downloads them into your new-music folder and remembers which track each one replaces.</span>
-                </li>
-              </ol>
-              <p class="field-help" id="upgrade-download-result" hidden></p>
-              <div class="card-actions">
-                <span class="card-actions-note">Do this after you've checked out.</span>
-                <button type="button" class="btn-primary" id="upgrade-download" data-tooltip="Download the tracks you bought from these carts into your new-music folder.">Download my purchases</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Step 4: replace them in Rekordbox (the swap engine) -->
-          <section class="card step-card upg-step is-locked" id="upgrade-step-swap" data-step="swap" aria-labelledby="upgrade-step-swap-title">
-            <div class="step-card-head">
-              <span class="step-num">4</span>
-              <div>
-                <h3 id="upgrade-step-swap-title">Replace them in Rekordbox</h3>
-                <p class="card-desc" id="upgrade-step-swap-desc">Track Lab points each track in Rekordbox at its new full-quality file. Cue points, beatgrid, play count, date added, rating, My Tags and playlists all stay.</p>
-              </div>
-              <div class="step-card-head-aside"><button type="button" class="btn-ghost btn-sm upg-step-open" data-open-step="swap" hidden>Show</button></div>
-            </div>
-            <div class="upg-step-body" id="upgrade-swap" style="display: none;"></div>
-          </section>
         </div>
 
         <div class="page" id="page-usb-health">

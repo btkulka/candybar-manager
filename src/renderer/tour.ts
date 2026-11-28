@@ -44,14 +44,14 @@ const STEPS: TourStep[] = [
     target: GET_MUSIC,
     page: 'source',
     title: 'Get music',
-    body: 'Everything about getting tracks, on tabs across the top of the page. It opens on Find & buy: add a Spotify playlist, a SoundCloud set or a spreadsheet, and Track Lab shows which tracks you already have and finds full-quality copies of the rest on Qobuz and Beatport.',
+    body: 'Everything about getting tracks, on tabs across the top of the page. It opens on Playlists: add a Spotify playlist, a SoundCloud set or a spreadsheet, and Track Lab shows which tracks you already have and finds full-quality copies of the rest, free ones first, then on Qobuz and Beatport.',
   },
   {
     target: GET_MUSIC,
-    page: 'upgrade',
+    page: 'source',
     skip: noRekordbox,
-    title: 'Upgrade quality',
-    body: 'A Get music tab. Pick a Rekordbox playlist: Track Lab finds the MP3s and streaming tracks, helps you get full-quality copies, then swaps them in for you — keeping your cue points, play counts and date added.',
+    title: 'Upgrade a Rekordbox playlist',
+    body: 'Playlists takes your Rekordbox playlists too. Pick one: Track Lab finds its MP3s and streaming tracks, helps you get full-quality copies, then swaps them in for you — keeping your cue points, play counts and date added.',
   },
   {
     target: GET_MUSIC,

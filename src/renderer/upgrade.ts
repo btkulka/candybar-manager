@@ -12,6 +12,7 @@ import { confirmChoice } from './confirmDialog';
 import { gateEmailFieldHtml, fillGateEmailField, commitGateEmail, savedGateEmail, knownGateEmail } from './gateEmail';
 import { fillPlaylistCard } from './playlistCard';
 import { SOURCE_KIND_ICONS } from './sourceInputTemplate';
+import { registerFlow, refreshGetMusic, showFlow, openPicker, type RailStage, type Stage, type StageState } from './getMusic';
 import {
   type Store, STORE_LABEL, autoSelectable, isOtherVersion, parsePriceDollars, toStoreMatch,
   uniqueByTrack, addToStoreCarts, isAddingToCart, toastCartOutcome, mergeAdded,
@@ -19,20 +20,25 @@ import {
   reconcileWithCart, type CartReconcile,
 } from './storeCart';
 
-// Upgrade track quality: one guided flow in four step cards.
-//   1 Pick a Rekordbox playlist → 2 See what can be upgraded (tick the copies
-//   to buy) → 3 Buy them (check out, then download) → 4 Replace them in
-//   Rekordbox (the swap engine keeps each entry, so cues, plays, date added,
-//   ratings and playlists stay).
-// Only the current step is open and shows its one action; finished steps fold
-// to a one-line summary with a "Show" to reopen them. Same rules as Find and
-// buy: a compressed store match is shown but can never be ticked or carted,
-// and only confident same-version matches start ticked.
+// Upgrade quality: the list a Rekordbox playlist gives on Get music's
+// Playlists page (getMusic.ts shows it in place of Find & buy's list, under
+// the same stage rail).
+//   1 Pick a Rekordbox playlist, in the page's "Add a playlist" card →
+//   2 See what can be upgraded (tick the copies to buy) → 3 Buy them (check
+//   out, then download) → 4 Replace them in Rekordbox (the swap engine keeps
+//   each entry, so cues, plays, date added, ratings and playlists stay).
+// Steps 2 to 4 are step cards: only the current one is open and shows its one
+// action; finished steps fold to a one-line summary with a "Show" to reopen
+// them. Same rules as Find and buy: a compressed store match is shown but can
+// never be ticked or carted, and only confident same-version matches start
+// ticked.
 // Ben's order for where a copy comes from: a SoundCloud free download first,
 // then Bandcamp (free, or bought there by hand), and only then Qobuz/Beatport.
 
 type Step = 'pick' | 'review' | 'buy' | 'swap';
-const STEPS: Step[] = ['pick', 'review', 'buy', 'swap'];
+/** The steps that are cards on the page; 'pick' is the picker card's Rekordbox row. */
+type CardStep = Exclude<Step, 'pick'>;
+const CARD_STEPS: CardStep[] = ['review', 'buy', 'swap'];
 type Group = 'relink' | 'notfound' | 'lossless';
 type RowKind = 'free' | 'found' | Group;
 
@@ -59,13 +65,12 @@ const swapApi = () => window.candybar;
 
 // ========== DOM ==========
 
-const page = document.getElementById('page-upgrade') as HTMLElement;
+const page = document.getElementById('page-source') as HTMLElement;
 const playlistSelect = document.getElementById('upgrade-playlist') as HTMLSelectElement;
 const refreshBtn = document.getElementById('upgrade-refresh') as HTMLButtonElement;
 const runBtn = document.getElementById('upgrade-run') as HTMLButtonElement;
 const clearBtn = document.getElementById('upgrade-clear') as HTMLButtonElement;
 const hint = document.getElementById('upgrade-hint') as HTMLElement;
-const pickBody = document.getElementById('upgrade-pick-body') as HTMLElement;
 
 const progressSection = document.getElementById('upgrade-progress') as HTMLElement;
 const progressMessage = document.getElementById('upgrade-progress-message') as HTMLElement;
@@ -101,8 +106,8 @@ const downloadResult = document.getElementById('upgrade-download-result') as HTM
 
 const swapBody = document.getElementById('upgrade-swap') as HTMLElement;
 
-const stepEl = (s: Step) => document.getElementById(`upgrade-step-${s}`) as HTMLElement;
-const stepDesc = (s: Step) => document.getElementById(`upgrade-step-${s}-desc`) as HTMLElement;
+const stepEl = (s: CardStep) => document.getElementById(`upgrade-step-${s}`) as HTMLElement;
+const stepDesc = (s: CardStep) => document.getElementById(`upgrade-step-${s}-desc`) as HTMLElement;
 
 // ========== State ==========
 
@@ -324,8 +329,9 @@ function stepDone(s: Step): boolean {
   return !!swapResult && swapResult.swapped > 0;
 }
 
-function openStep(s: Step, scroll = true) {
+function openStep(s: CardStep, scroll = true) {
   focusStep = s;
+  showFlow('upgrade');
   renderSteps();
   if (s === 'swap') void ensurePreflight();
   if (scroll) revealInContent(stepEl(s), 'start');
@@ -334,7 +340,7 @@ function openStep(s: Step, scroll = true) {
 function renderSteps() {
   const current = currentStep();
   ensureClaudeButton();
-  for (const s of STEPS) {
+  for (const s of CARD_STEPS) {
     const el = stepEl(s);
     const unlocked = stepUnlocked(s);
     el.classList.toggle('is-current', s === current);
@@ -344,20 +350,14 @@ function renderSteps() {
     if (openBtn) openBtn.hidden = !unlocked || s === current;
   }
 
-  // Step 1
-  pickBody.style.display = current === 'pick' && !running ? '' : 'none';
+  // Step 1: the playlist is picked in the page's "Add a playlist" card; only
+  // its progress shows here.
   progressSection.style.display = running ? '' : 'none';
-  clearBtn.hidden = !result;
-  if (result) {
-    const p = result.playlist;
-    stepDesc('pick').textContent = `${p.name} · ${plural(playlistCount(), 'track')}`;
-  } else {
-    stepDesc('pick').textContent = "Track Lab reads it and finds the tracks you only have as an MP3, AAC or streaming link. Nothing in Rekordbox changes.";
-  }
+  clearBtn.hidden = !result || running;
 
   // Step 2
   resultsSection.style.display = current === 'review' && result ? '' : 'none';
-  stepDesc('review').textContent = result ? reviewDesc() : 'Check a playlist first.';
+  stepDesc('review').textContent = result ? reviewDesc() : 'Track Lab is checking the playlist.';
 
   // Step 3
   buyBody.style.display = current === 'buy' ? '' : 'none';
@@ -377,6 +377,36 @@ function renderSteps() {
   if (current === 'buy') renderBuy();
   if (current === 'swap') renderSwap();
   updateBuyRow();
+  refreshGetMusic();
+}
+
+// ========== The page's stage rail (getMusic.ts) ==========
+
+const RAIL_STEP: Record<Exclude<Stage, 'check'>, CardStep> = { get: 'review', download: 'buy', finish: 'swap' };
+
+function railStages(): RailStage[] {
+  const current = currentStep();
+  const stateOf = (s: CardStep): StageState =>
+    running || !result ? 'locked' : s === current ? 'current' : stepDone(s) ? 'done' : stepUnlocked(s) ? 'todo' : 'locked';
+  const can = rowsOf('free', false).length + rowsOf('found', false).length;
+  const ready = result ? readyInputs().length : 0;
+  return [
+    { stage: 'check', label: 'Check', state: running ? 'current' : 'done',
+      note: running ? 'Reading the playlist…' : `${plural(playlistCount(), 'track')} checked` },
+    { stage: 'get', label: 'Get', state: stateOf('review'),
+      note: !result ? 'Free first, then buy'
+        : lastAdded.length > 0 && current !== 'review' ? `${lastAdded.length.toLocaleString()} in your carts`
+        : selected.size > 0 ? `${selected.size.toLocaleString()} ticked` : `${can.toLocaleString()} can be upgraded` },
+    { stage: 'download', label: 'Download', state: stateOf('buy'),
+      note: lastDownload ? `${lastDownload.downloaded.toLocaleString()} downloaded` : lastAdded.length > 0 ? 'Check out, then download' : 'After you check out' },
+    { stage: 'finish', label: 'Replace in Rekordbox', state: stateOf('swap'),
+      note: swapResult ? `${swapResult.swapped.toLocaleString()} replaced` : ready > 0 ? `${ready.toLocaleString()} ready` : 'Cues and playlists stay' },
+  ];
+}
+
+/** Back to the page's "Add a playlist" card, on its Rekordbox row. */
+function pickAnother() {
+  openPicker('upgrade-playlist');
 }
 
 function playlistCount(): number {
@@ -464,6 +494,9 @@ async function loadPlaylists() {
 
 function updateRunButton() {
   runBtn.disabled = running || !playlistSelect.value;
+  // With a playlist chosen, this is the card's next step.
+  runBtn.classList.toggle('btn-primary', !!playlistSelect.value);
+  runBtn.classList.toggle('btn-secondary', !playlistSelect.value);
 }
 
 // ========== Step 2: what can be upgraded ==========
@@ -1971,6 +2004,7 @@ async function run() {
   playlistSelect.disabled = true;
   refreshBtn.disabled = true;
   showProgress({ phase: 'reading', current: 0, total: 0, message: 'Reading the playlist from Rekordbox…' });
+  showFlow('upgrade');
   renderSteps();
   setStatus('Checking…');
   const off = window.candybar.onUpgradeProgress(showProgress);
@@ -2015,6 +2049,8 @@ async function run() {
   } catch (err) {
     hint.className = 'field-help is-error';
     hint.textContent = `Track Lab couldn't check that playlist. ${getErrorMessage(err)}`;
+    // The picker (and this hint) is out of sight while an earlier list shows.
+    showToast('error', "Couldn't check that playlist", getErrorMessage(err));
     setStatus('Error');
   } finally {
     off();
@@ -2024,7 +2060,8 @@ async function run() {
     updateRunButton();
     saveState();
     renderSteps();
-    if (result) revealInContent(stepEl(currentStep()), 'start');
+    const step = currentStep();
+    if (result && step !== 'pick') revealInContent(stepEl(step), 'start');
   }
 }
 
@@ -2036,9 +2073,10 @@ export function initUpgrade() {
   runBtn.addEventListener('click', () => void run());
   clearBtn.addEventListener('click', clearResults);
 
-  document.querySelectorAll<HTMLButtonElement>('#page-upgrade .upg-step-open').forEach(btn => {
-    btn.addEventListener('click', () => openStep(btn.dataset.openStep as Step));
+  document.querySelectorAll<HTMLButtonElement>('#upgrade-flow .upg-step-open').forEach(btn => {
+    btn.addEventListener('click', () => openStep(btn.dataset.openStep as CardStep));
   });
+  document.getElementById('upgrade-pick-another')?.addEventListener('click', pickAnother);
 
   searchInput.addEventListener('input', () => {
     searchQuery = searchInput.value;
@@ -2056,12 +2094,13 @@ export function initUpgrade() {
   downloadBtn.addEventListener('click', () => void downloadPurchases());
   swapBody.addEventListener('click', (e) => void onSwapClick(e));
 
-  // Reading Rekordbox spawns Python, so wait until the tab is first shown
-  // (a nav click, or the last session's tab being restored). A failed read
-  // is retried the next time the tab is opened. Step 4's preflight is also
-  // re-read whenever the tab is shown, since Rekordbox may have been opened.
+  // Reading Rekordbox spawns Python, so wait until the page is first shown
+  // (a nav click, or the last session's page being restored), and never for
+  // a profile with Rekordbox off. A failed read is retried the next time the
+  // page is opened. Step 4's preflight is also re-read whenever the page is
+  // shown, since Rekordbox may have been opened.
   const onShown = () => {
-    if (!page.classList.contains('active')) return;
+    if (!page.classList.contains('active') || document.body.classList.contains('no-rekordbox')) return;
     if (!playlistsLoaded) void loadPlaylists();
     if (currentStep() === 'swap') void ensurePreflight(true);
   };
@@ -2069,6 +2108,12 @@ export function initUpgrade() {
 
   window.addEventListener('beforeunload', saveState);
   restoreState();
+  registerFlow('upgrade', {
+    hasList: () => running || !!result,
+    title: () => (result ? `${result.playlist.name} · ${plural(playlistCount(), 'track')}` : 'Checking a Rekordbox playlist…'),
+    stages: railStages,
+    goTo: (stage) => { if (result && !running) openStep(stage === 'check' ? 'review' : RAIL_STEP[stage]); },
+  });
   renderSteps();
   onShown();
   // The rows' "Needs an email" pills need the saved address.

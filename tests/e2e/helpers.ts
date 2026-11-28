@@ -68,7 +68,6 @@ const tab = (key: string) => `.page.active .subnav-link[data-page="${key}"]`;
 export const NAV_PAGES: readonly { key: string; pageId: string; nav: string; via?: string }[] = [
   { key: 'library',         pageId: 'page-library',         nav: '.nav-link[data-page="library"]' },
   { key: 'source',          pageId: 'page-source',          nav: tab('source'), via: GET_MUSIC },
-  { key: 'upgrade',         pageId: 'page-upgrade',         nav: tab('upgrade'), via: GET_MUSIC },
   { key: 'soundcloud',      pageId: 'page-soundcloud',      nav: tab('soundcloud'), via: GET_MUSIC },
   { key: 'organize',        pageId: 'page-organize',        nav: tab('organize'), via: GET_MUSIC },
   { key: 'check',           pageId: 'page-check',           nav: '[data-page="check"]' },

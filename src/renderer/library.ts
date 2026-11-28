@@ -20,6 +20,7 @@ import {
   checkSoundCloudConnection as checkSoundCloudConnectionFn
 } from './shared';
 import { openSettingsTo } from './settings';
+import { showFlowOrPicker } from './getMusic';
 import { openAlbumArtFix } from './albumArtFix';
 import { playFile } from './player';
 import { confirmAction, confirmMoveToTrash } from './confirmDialog';
@@ -963,7 +964,10 @@ function renderGuide(counts: Map<string, number>): void {
 
 function runProblemFix(code: string): void {
   if (code === 'LOSSY_FORMAT' || code === 'LOW_BITRATE') {
-    void navigateTo('upgrade');
+    // Upgrade quality lives on Playlists: its list if one is open, else the
+    // "Add a playlist" card on its Rekordbox row.
+    void navigateTo('source');
+    showFlowOrPicker('upgrade', 'upgrade-playlist');
     return;
   }
   // Show the tracks the fix works through, then start it.
