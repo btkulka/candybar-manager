@@ -35,6 +35,8 @@
 .lib-header h2 { margin-bottom: 0; }
 /* New downloads waiting to be filed (intake.ts) */
 .lib-intake { margin-bottom: var(--space-lg); }
+/* A USB stick is plugged in (usbHealth.ts): one row per drive */
+.lib-usb { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-lg); }
 .lib-check { align-items: center; gap: var(--space-md); }
 .lib-checked {
   font-size: var(--fs-small);
@@ -132,7 +134,8 @@
 
 /* ===== What needs fixing =====
    A ranked list of plain problem names. Each row is a button that narrows
-   the track list; the card's one main action walks them all (.lib-guide). */
+   the track list; the card's one main action walks them all in the fix
+   queue (the right drawer). */
 .lib-problems-head {
   display: flex;
   align-items: flex-start;
@@ -175,9 +178,9 @@
 .lib-problem-icon { display: inline-grid; place-items: center; }
 .lib-problem-icon svg { width: 18px; height: 18px; }
 .lib-problem--error .lib-problem-icon,
-.lib-guide-name--error .lib-problem-icon { color: var(--danger); }
+.fix-queue-kind--error .lib-problem-icon { color: var(--danger); }
 .lib-problem--warning .lib-problem-icon,
-.lib-guide-name--warning .lib-problem-icon { color: var(--warning); }
+.fix-queue-kind--warning .lib-problem-icon { color: var(--warning); }
 .lib-problem-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .lib-problem-name strong { font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
 .lib-problem-why {
@@ -202,22 +205,19 @@
 .lib-problems-more { margin-top: 10px; font-size: var(--fs-small); }
 .lib-problems-more[hidden] { display: none; }
 
-/* The guided path: one kind of problem at a time. While it runs, it takes
-   the whole summary row so the tracks it's about sit right under it. */
-.lib-summary:has(.lib-problems.is-guiding) { grid-template-columns: minmax(0, 1fr); }
-.lib-summary:has(.lib-problems.is-guiding) > .lib-health { display: none; }
-.lib-guide[hidden] { display: none; }
-.lib-guide-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
-.lib-guide-step { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
-.lib-guide-progress {
+/* The fix queue in the right drawer (library.ts renderFixQueue): the kind of
+   problem it's on, then that kind's fix or its tracks one by one (.fix-flow-*). */
+.fix-queue-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.fix-queue-step { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
+.fix-queue-progress {
   height: 4px;
   margin: 8px 0 14px;
   border-radius: 2px;
   background: var(--bg-raised);
   overflow: hidden;
 }
-.lib-guide-progress > div { height: 100%; background: var(--accent); transition: width 0.25s var(--ease-out); }
-.lib-guide-name {
+.fix-queue-progress > div { height: 100%; background: var(--accent); transition: width 0.25s var(--ease-out); }
+.fix-queue-kind {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -226,48 +226,24 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   color: var(--text-primary);
-  outline: none;
 }
-.lib-guide-why,
-.lib-guide-fixhint { font-size: var(--fs-body); color: var(--text-secondary); line-height: var(--lh-normal); }
-.lib-guide-fixhint { margin-top: 4px; }
-.lib-guide-fixhint strong { color: var(--text-primary); }
-.lib-guide-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: 14px; }
-.lib-guide-note { margin-top: 12px; }
-.lib-guide-done { display: flex; gap: 12px; align-items: flex-start; }
-.lib-guide-done-icon svg { width: 28px; height: 28px; color: var(--success); }
+.fix-queue-why,
+.fix-queue-hint { font-size: var(--fs-body); color: var(--text-secondary); line-height: var(--lh-normal); }
+.fix-queue-hint strong { color: var(--text-primary); }
+.fix-queue-body { margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: 1px solid var(--border-subtle); }
+.fix-queue-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: 14px; }
+.fix-queue-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+.fix-queue-note { margin-top: 12px; }
+.fix-queue-done { display: flex; gap: 12px; align-items: flex-start; }
+.fix-queue-done-icon svg { width: 28px; height: 28px; color: var(--success); }
 
-/* ===== Drives plugged in ===== */
-#page-library .connected-devices-section { margin-bottom: var(--space-lg); padding: 18px 20px; }
-#page-library .connected-devices-header { align-items: flex-start; gap: var(--space-md); }
-#page-library .connected-devices-header h3 { font-size: var(--fs-h3); color: var(--text-primary); }
-#page-library .cd-status { font-size: var(--fs-small); }
-#page-library .cd-volume { background: var(--bg-raised); }
-#page-library .cd-volume-header { padding: 10px 12px 10px 14px; }
-#page-library .cd-volume-info { flex-wrap: nowrap; gap: var(--space-md); min-width: 0; }
-.cd-volume-text { display: flex; flex-direction: column; min-width: 0; }
-#page-library .cd-volume-name {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#page-library .cd-volume-summary {
-  font-size: var(--fs-small);
-  font-weight: 500;
-  color: var(--text-muted);
-  font-style: normal;
-}
-#page-library .cd-volume-summary.cd-error { color: var(--danger); }
-.cd-pill-slot { flex-shrink: 0; }
-.cd-fs-pill { flex-shrink: 0; } /* a .status-pill, only when the drive format is a problem */
-#page-library .cd-collapse-icon { width: 32px; height: 32px; color: var(--text-secondary); }
-#page-library .cd-collapse-icon svg { width: 16px; height: 16px; transition: transform 0.15s var(--ease-out); }
-#page-library .cd-collapse-icon[aria-expanded="true"] svg { transform: rotate(90deg); }
-#page-library .cd-scan-placeholder-text { text-align: center; max-width: 46ch; }
-#page-library .cd-section-label { text-transform: none; letter-spacing: 0; font-size: var(--fs-small); color: var(--text-primary); }
-#page-library .cd-kpi-label { text-transform: none; letter-spacing: 0; font-size: var(--fs-micro); }
 
 /* ===== Search bar + View options (sticky) ===== */
 .lib-browse-bar {
@@ -898,7 +874,7 @@
 .fix-flow-action-desc { font-size: var(--fs-small); }
 
 /* ===== Track tables (healthTrackTable.ts createTrackRow) =====
-   Shared by the USB page and the Drives plugged in cards: status is a word
+   Used by the USB page: status is a word
    in a .status-pill, problems are sentence-case pills, nothing under 12px. */
 .data-table th.col-status,
 .data-table td.col-status { width: 118px; text-align: left; }

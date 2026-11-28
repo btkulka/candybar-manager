@@ -1,6 +1,6 @@
 import type { VolumeInfo, UsbHealthResult, LibraryHealthTrack } from './shared';
 import type { JobProgress } from '../types';
-import { showToast, escapeHtml, getErrorMessage, plural } from './shared';
+import { showToast, escapeHtml, getErrorMessage, plural, navigateTo } from './shared';
 import { type SortKey, getFilteredTracks, sortTracks, createTrackRow } from './healthTrackTable';
 import { type PioneerDevice, PIONEER_DEVICES, containerLabel, countFormats, categoryLabel } from './pioneerDevices';
 
@@ -62,6 +62,9 @@ let sortDir: 'asc' | 'desc' = 'desc';
 // the drive being checked; later events must match that id.
 let scanVolumePath: string | null = null;
 let scanJobId: string | null = null;
+/** A drive the Library's strip asked to check: picked, and the check started,
+ *  once this page has read the drives. */
+let autoCheckPath: string | null = null;
 
 // ========== Icons (24×24, stroke 2, round caps) ==========
 
@@ -725,6 +728,9 @@ async function handleRefreshVolumes() {
       return;
     }
     renderVolumeList(response.volumes);
+    const wanted = autoCheckPath;
+    autoCheckPath = null;
+    if (wanted && selectedVolumePath === wanted && !scanRunning) void handleScan();
   } catch (err) {
     showToast('error', 'Couldn\'t look for USB sticks', getErrorMessage(err));
     renderVolumeError();
@@ -858,7 +864,8 @@ function renderTrackTable() {
   tableBody.innerHTML = '';
   const frag = document.createDocumentFragment();
   for (const track of rows) {
-    // Read-only: fixes happen in the Library page, where the files are indexed.
+    // Read-only: fixes happen in the Library page, where the files are indexed,
+    // and reach the stick by exporting from Rekordbox again.
     // compact drops the sample-rate, length and date-added cells to match the header.
     frag.appendChild(createTrackRow(track, { isSelected: () => false, onSelected: () => {}, compact: true }));
   }
@@ -922,9 +929,100 @@ function initTrackTable() {
   });
 }
 
+// ========== The Library's "plugged in" strip ==========
+// Fixes go through the library: fix the file there, then export to the stick
+// again from Rekordbox. So the Library only says a stick is plugged in and
+// offers the check, which is this page's. Nothing on the stick is changed
+// from Track Lab.
+
+const libUsbEl = document.getElementById('lib-usb');
+let stripTimer: ReturnType<typeof setInterval> | null = null;
+let stripDrawn = '';
+
+/** Open this page on one drive and check it. */
+export async function openUsbCheck(volumePath: string): Promise<void> {
+  if (!scanRunning) {
+    selectedVolumePath = volumePath;
+    selectedIsFolder = false;
+    selectedName = null;
+    autoCheckPath = volumePath;
+  }
+  // The page reads the drives again as it comes on screen, then starts the check.
+  await navigateTo('usb-health');
+}
+
+function stripRowHtml(vol: VolumeInfo): string {
+  const r = driveReadability(vol.fileSystem);
+  const size = vol.totalBytes > 0 ? `${formatBytes(vol.freeBytes)} free of ${formatBytes(vol.totalBytes)}. ` : '';
+  return `
+    <div class="callout callout--${r.tone === 'ok' ? 'info' : r.tone === 'warn' ? 'warn' : 'danger'} lib-usb-row" data-usb-path="${escapeHtml(vol.path)}" data-usb-name="${escapeHtml(vol.name)}">
+      ${svg(STICK_BODY, 'callout-icon')}
+      <div class="callout-body">
+        <strong>${escapeHtml(vol.name)} is plugged in</strong>
+        <p>${escapeHtml(size)}${escapeHtml(r.tone === 'ok' ? 'Check it before a gig to make sure every track will play. Checking only reads it.' : `${r.text}.`)}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn-ghost btn-sm" data-usb-strip="hide" data-tooltip="Stop showing this drive in Track Lab. Nothing on it is changed.">Hide</button>
+        <button type="button" class="btn-secondary btn-sm" data-usb-strip="check" data-tooltip="Open Check a USB and read every track on this drive, to see if it plays on CDJs. Nothing on it is changed.">Check this USB</button>
+      </div>
+    </div>`;
+}
+
+async function refreshUsbStrip(): Promise<void> {
+  if (!libUsbEl) return;
+  let html = '';
+  try {
+    const response = await window.candybar.listVolumes();
+    // The library's own drive isn't a stick to check.
+    if (response.success && response.volumes) html = response.volumes.filter((v) => !v.isLibrary).map(stripRowHtml).join('');
+  } catch {
+    // Left as it was; the next look tries again.
+    return;
+  }
+  if (html === stripDrawn) return;
+  stripDrawn = html;
+  libUsbEl.innerHTML = html;
+  libUsbEl.hidden = !html;
+}
+
+function initUsbStrip(): void {
+  const libraryPage = document.getElementById('page-library');
+  if (!libUsbEl || !libraryPage) return;
+
+  libUsbEl.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-usb-strip]');
+    const row = btn?.closest<HTMLElement>('[data-usb-path]');
+    if (!btn || !row) return;
+    if (btn.dataset.usbStrip === 'check') {
+      void openUsbCheck(row.dataset.usbPath!);
+      return;
+    }
+    btn.disabled = true;
+    void window.candybar.excludeVolume(row.dataset.usbName!).then((res) => {
+      if (!res.success) showToast('error', 'Couldn\u2019t hide that drive', 'Try again in a moment.');
+      return refreshUsbStrip();
+    }).finally(() => { btn.disabled = false; });
+  });
+
+  // Look while the Library is on screen, so a stick plugged in shows up.
+  const sync = () => {
+    const active = libraryPage.classList.contains('active');
+    if (active && !stripTimer) {
+      void refreshUsbStrip();
+      stripTimer = setInterval(() => void refreshUsbStrip(), 15_000);
+    } else if (!active && stripTimer) {
+      clearInterval(stripTimer);
+      stripTimer = null;
+    }
+  };
+  new MutationObserver(sync).observe(libraryPage, { attributes: true, attributeFilter: ['class'] });
+  sync();
+}
+
 // ========== Init ==========
 
 export function initUsbHealth() {
+  initUsbStrip();
   refreshBtn.addEventListener('click', () => void handleRefreshVolumes());
   selectFolderBtn.addEventListener('click', () => void handleSelectFolder());
   scanBtn.addEventListener('click', () => void handleScan());

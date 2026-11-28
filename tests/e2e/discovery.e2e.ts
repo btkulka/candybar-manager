@@ -23,7 +23,7 @@ const FEATURE_PROBES: FeatureProbe[] = [
   { page: 'library', name: 'duplicates-section',     selector: '#duplicates-section', expect: 'exists' },
   { page: 'library', name: 'toggle-split-panel',     selector: '#toggle-split-panel', expect: 'exists' },
   { page: 'library', name: 'toggle-columns-panel',   selector: '#toggle-columns-panel', expect: 'exists' },
-  { page: 'library', name: 'connected-devices-section', selector: '#connected-devices-section', expect: 'exists' },
+  { page: 'library', name: 'usb-plugged-in-strip', selector: '#lib-usb', expect: 'exists' },
 
   // Organize page
   { page: 'organize', name: 'source-dir-input',      selector: '#organize-source', expect: 'exists' },

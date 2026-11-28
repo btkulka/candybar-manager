@@ -60,7 +60,7 @@
             </svg>
             <span>Get music</span>
           </button>
-          <button class="nav-link active" data-page="library" data-tooltip-pos="right" data-tooltip="Everything in your collection: what's ready to play, what needs a fix, and any drives plugged in">
+          <button class="nav-link active" data-page="library" data-tooltip-pos="right" data-tooltip="Everything in your collection: what's ready to play, what needs a fix, and any USB stick plugged in">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 18V5l12-2v13"/>
               <circle cx="6" cy="18" r="3"/>
@@ -866,24 +866,12 @@
                 </div>
                 <ul class="lib-problem-list" id="issue-list"></ul>
                 <button type="button" class="btn-link lib-problems-more" id="lib-problems-more" aria-expanded="false" hidden>Show all kinds of problem</button>
-                <div class="lib-guide" id="lib-guide" hidden aria-live="polite"></div>
               </section>
             </div>
 
-            <!-- Drives plugged in (connectedDevices.ts) -->
-            <section class="card connected-devices-section" id="connected-devices-section" style="display:none;" aria-labelledby="cd-title">
-              <div class="connected-devices-header">
-                <div>
-                  <h3 id="cd-title">Drives plugged in</h3>
-                  <p class="card-desc">Check a USB stick here before a gig. Checking only reads it.</p>
-                </div>
-                <div class="cd-header-actions">
-                  <span class="cd-status" id="cd-status"></span>
-                  <button class="btn-ghost btn-sm" id="cd-refresh" data-tooltip="Look again for drives and USB sticks, for example after plugging one in">Look again</button>
-                </div>
-              </div>
-              <div id="cd-volume-list" class="cd-volume-list"></div>
-            </section>
+            <!-- A USB stick is plugged in (usbHealth.ts): the way from here to Check a USB.
+                 Fixes go through the library, so nothing on the stick is changed from here. -->
+            <div class="lib-usb" id="lib-usb" hidden></div>
           </div>
 
           <!-- Search + View options (sticky) -->
@@ -1711,7 +1699,7 @@
     <!-- Toast Container -->
     <div class="toast-container" id="toast-container"></div>
 
-    <!-- Track info editor (drawer). Opened from Sort new music, Library and connected drives. -->
+    <!-- Track info editor (drawer). Opened from Sort new music and the Library. -->
     <div class="drawer-overlay" id="tag-editor-modal" style="display: none;">
       <div class="drawer tag-editor">
         <div class="drawer-header">

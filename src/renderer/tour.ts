@@ -69,7 +69,7 @@ const STEPS: TourStep[] = [
     target: '.nav-link[data-page="library"]',
     page: 'library',
     title: 'Library',
-    body: 'Your whole collection at a glance: what\'s ready to play, what could use a fix (like missing cover art or a lower-quality file), and any drives plugged in. Track Lab checks it again every time it opens.',
+    body: 'Your whole collection at a glance: what\'s ready to play, what could use a fix (like missing cover art or a lower-quality file), new downloads waiting to be filed, and any USB stick plugged in. Track Lab checks it again every time it opens.',
   },
   {
     target: '.nav-link[data-page="usb-health"]',

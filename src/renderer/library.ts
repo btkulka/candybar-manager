@@ -31,7 +31,6 @@ import {
   getPrimarySuggestedAction,
   updateScanProgress as updateScanProgressShared
 } from './healthTrackTable';
-import { initConnectedDevices } from './connectedDevices';
 import {
   expandDrawer, hideDrawer, setDrawerTitle, setDrawerContent,
   getDrawerBody, onDrawerStateChange
@@ -205,14 +204,25 @@ function highlightFixFlowTrack(): void {
   }
 }
 
-// Fix Flow state
+// The fix queue (right drawer): the kinds of problem it walks, and the walk
+// through one kind's tracks while that kind is fixed track by track.
+interface FixQueueState {
+  codes: string[];
+  /** Which kind is showing; codes.length once every kind has been shown. */
+  index: number;
+  /** Tracks fixed one by one since the queue opened. */
+  fixedCount: number;
+  /** Started on every kind: the list shows every track again when it closes. */
+  clearFilterOnClose: boolean;
+  unsubDrawer: (() => void) | null;
+}
+let fixQueue: FixQueueState | null = null;
 interface FixFlowState {
   issueCode: string;
   trackPaths: string[];
   currentIndex: number;
   applying: boolean;
   fixedCount: number;
-  unsubDrawer: (() => void) | null;
 }
 let fixFlow: FixFlowState | null = null;
 /** A bulk Fill In Tags is running; its button shows progress meanwhile. */
@@ -759,8 +769,7 @@ function addColumn(dim: Dimension): void {
 
 /** Back to every track: search, side list, dropdowns and health filters. */
 function clearAllFilters(): void {
-  if (fixFlow) exitFixFlow();
-  guideCodes = null;
+  if (fixQueue) exitFixQueue({ keepFilter: true });
   for (const col of columns) col.selected = null;
   columns = [];
   splitSelected = null;
@@ -822,8 +831,7 @@ function renderKpiDashboard(result: LibraryHealthResult): void {
 }
 
 function setHealthFilter(state: TrackHealthState): void {
-  if (fixFlow) exitFixFlow();
-  guideCodes = null;
+  if (fixQueue) exitFixQueue({ keepFilter: true });
   activeHealthFilter = activeHealthFilter === state ? null : state;
   activeIssueCode = null;
   activeIssueFilter = null;
@@ -831,8 +839,14 @@ function setHealthFilter(state: TrackHealthState): void {
   if (healthResult) renderKpiDashboard(healthResult);
 }
 
+/** Narrow the list to one kind of problem (the person's own choice, which
+ *  ends a fix queue that was narrowing it for them). */
 function setIssueFilter(code: string | null): void {
-  if (fixFlow) exitFixFlow();
+  if (fixQueue) exitFixQueue({ keepFilter: true });
+  applyIssueFilter(code);
+}
+
+function applyIssueFilter(code: string | null): void {
   activeIssueCode = code;
   activeIssueFilter = null;
   if (code) activeHealthFilter = null;
@@ -874,141 +888,130 @@ function rankedProblems(): Array<[string, number]> {
     .sort((a, b) => sevRank(a[0]) - sevRank(b[0]) || b[1] - a[1]);
 }
 
-// ---- The guided path: one kind of problem at a time ----
-// "Fix what needs fixing" walks the ranked kinds in order. Each step narrows
-// the list to that kind, says what it means and offers its one fix; nothing
-// changes until a fix is chosen. Stepping on, or Done, leaves files alone.
+// ---- The fix queue: every kind of problem, then each track ----
+// One place to fix things: a queue in the right drawer. It walks the kinds of
+// problem, most serious first. Each kind narrows the list to its tracks, says
+// what it means and offers its fix. A kind fixed track by track (a CDJ-ready
+// copy, a re-saved MP3) is walked one track at a time right there; cover art,
+// track info and quality each have their own tool, opened from the queue.
+// Nothing changes until a fix is chosen, and moving on leaves files alone.
+// "Fix what needs fixing" starts it on every kind; the bar above a narrowed
+// list starts it on that one kind (fixActiveProblem).
 
-let guideCodes: string[] | null = null;
-let guideIndex = 0;
+/** How a kind of problem gets fixed. */
+type KindFix = 'tracks' | 'art' | 'tags' | 'upgrade' | 'none';
 
-function startGuide(): void {
-  const codes = rankedProblems().map(([code]) => code);
-  if (codes.length === 0) return;
-  guideCodes = codes;
-  guideIndex = 0;
-  setIssueFilter(codes[0]);
-  document.getElementById('lib-guide')?.querySelector<HTMLElement>('.lib-guide-name')?.focus();
+function kindFix(code: string): KindFix {
+  if (code === 'MISSING_ALBUM_ART') return 'art';
+  if (code === 'MISSING_TAGS' || code === 'SPARSE_TAGS') return 'tags';
+  if (code === 'LOSSY_FORMAT' || code === 'LOW_BITRATE') return 'upgrade';
+  const action = issueActionFor(code);
+  return action === 'convert_aiff' || action === 'reencode_mp3' ? 'tracks' : 'none';
 }
 
-function guideStep(delta: 1 | -1): void {
-  if (!guideCodes) return;
-  guideIndex = Math.max(0, Math.min(guideCodes.length, guideIndex + delta));
-  setIssueFilter(guideIndex < guideCodes.length ? guideCodes[guideIndex] : null);
+function clearFixFocus(): void {
+  document.getElementById('browse-compact-list')
+    ?.querySelectorAll('.bv4-row.fix-flow-focus').forEach(r => r.classList.remove('fix-flow-focus'));
 }
 
-function stopGuide(): void {
-  if (!guideCodes) return;
-  guideCodes = null;
-  guideIndex = 0;
-  setIssueFilter(null);
-  document.getElementById('lib-guide-start')?.focus();
-}
-
-function renderGuide(counts: Map<string, number>): void {
-  const guide = document.getElementById('lib-guide');
-  if (!guide || !guideCodes) return;
-  const total = guideCodes.length;
-
-  if (guideIndex >= total) {
-    guide.innerHTML = `
-      <div class="lib-guide-done">
-        <span class="lib-guide-done-icon">${ICON.ok}</span>
-        <div>
-          <h4 class="lib-guide-name" tabindex="-1">You’ve been through every kind of problem</h4>
-          <p class="lib-guide-why">Anything you skipped is still listed under What needs fixing. Check again any time to see what’s left.</p>
-        </div>
-      </div>
-      <div class="lib-guide-actions">
-        <button class="btn-primary btn-sm" data-guide="stop">Done</button>
-        <button class="btn-ghost btn-sm" data-guide="back">Back</button>
-      </div>`;
-  } else {
-    const code = guideCodes[guideIndex];
-    const n = counts.get(code) ?? 0;
-    const sev = issueSeverities[code] || 'warning';
-    const fix = n > 0 ? problemFix(code) : null;
-    const pct = Math.round((guideIndex / total) * 100);
-    guide.innerHTML = `
-      <div class="lib-guide-head">
-        <span class="lib-guide-step">Problem ${guideIndex + 1} of ${total}</span>
-        <button class="btn-ghost btn-sm" data-guide="stop" data-tooltip="Stop here and show every track again. Nothing changes.">Done</button>
-      </div>
-      <div class="lib-guide-progress" aria-hidden="true"><div style="width:${pct}%"></div></div>
-      <h4 class="lib-guide-name lib-guide-name--${sev}" tabindex="-1">
-        <span class="lib-problem-icon">${sev === 'error' ? ICON.stop : ICON.warn}</span>
-        <span>${esc(issueDescriptions[code] || code)}</span>
-        <span class="status-pill ${n === 0 ? 'status-pill--ok' : sev === 'error' ? 'status-pill--danger' : 'status-pill--warn'}">${n === 0 ? 'All fixed' : plural(n, 'track')}</span>
-      </h4>
-      <p class="lib-guide-why">${esc(issueWhy[code] || '')}</p>
-      ${n > 0 ? `<p class="lib-guide-fixhint"><strong>What to do:</strong> ${esc(issueFixHint[code] || '')}</p>` : ''}
-      ${n > 0 && !fix ? '<p class="lib-guide-fixhint">Track Lab can’t fix this one for you. Click a track below to see its details.</p>' : ''}
-      <div class="lib-guide-actions">
-        ${fix ? `<button class="btn-primary btn-sm lib-guide-fix" data-guide="fix" data-tooltip="${esc(fix.hint)}">${esc(fix.label === 'Fix one by one' ? `Fix ${plural(n, 'track')} one by one` : fix.label)}</button>` : ''}
-        <button class="${fix ? 'btn-secondary' : 'btn-primary'} btn-sm" data-guide="next">${guideIndex + 1 < total ? 'Next problem' : 'Finish'}</button>
-        <button class="btn-ghost btn-sm" data-guide="back" ${guideIndex === 0 ? 'disabled data-tooltip-disabled="This is the first problem"' : ''}>Back</button>
-      </div>
-      <p class="card-actions-note lib-guide-note">${ICON.ok}<span>Nothing changes until you choose a fix. Skipping leaves the tracks as they are.</span></p>`;
-  }
-
-  guide.querySelectorAll<HTMLButtonElement>('[data-guide]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const what = btn.dataset.guide;
-      if (what === 'stop') stopGuide();
-      else if (what === 'next') guideStep(1);
-      else if (what === 'back') guideStep(-1);
-      else if (what === 'fix') runProblemFix(guideCodes![guideIndex]);
-    });
+function startFixQueue(codes: string[], clearFilterOnClose: boolean): void {
+  if (!healthResult || codes.length === 0) return;
+  if (fixQueue) exitFixQueue({ keepFilter: true });
+  closeInspector();
+  fixQueue = { codes, index: 0, fixedCount: 0, clearFilterOnClose, unsubDrawer: null };
+  document.body.classList.add('fix-flow-active');
+  // Closing the drawer ends the queue.
+  fixQueue.unsubDrawer = onDrawerStateChange((state) => {
+    if (state === 'hidden' && fixQueue) exitFixQueue();
   });
+  showQueueKind(0);
+  expandDrawer();
 }
 
-function runProblemFix(code: string): void {
-  if (code === 'LOSSY_FORMAT' || code === 'LOW_BITRATE') {
-    // Upgrade quality lives on Playlists: its list if one is open, else the
-    // "Add a playlist" card on its Rekordbox row.
-    void navigateTo('source');
-    showFlowOrPicker('upgrade', 'upgrade-playlist');
+/** "Fix what needs fixing": every kind of problem in the list, in order. */
+function startFixEverything(): void {
+  startFixQueue(rankedProblems().map(([code]) => code), true);
+}
+
+/** Show one kind: narrow the list to it and, for a kind fixed track by track,
+ *  line its tracks up. */
+function showQueueKind(index: number): void {
+  if (!fixQueue) return;
+  fixQueue.index = Math.max(0, Math.min(fixQueue.codes.length, index));
+  fixFlow = null;
+  clearFixFocus();
+  const code = fixQueue.codes[fixQueue.index] ?? null;
+  if (code && kindFix(code) === 'tracks') {
+    const trackPaths = tracksForIssue(code).map(t => t.filePath);
+    if (trackPaths.length > 0) {
+      fixFlow = { issueCode: code, trackPaths, currentIndex: 0, applying: false, fixedCount: 0 };
+      skipToNextExisting(1);
+    }
+  }
+  // Past the last kind, the list shows every track again. (Redraws the drawer
+  // too, through renderProblemList.)
+  applyIssueFilter(code);
+  renderFixQueue();
+  highlightFixFlowTrack();
+}
+
+function exitFixQueue(opts: { keepFilter?: boolean } = {}): void {
+  if (!fixQueue) return;
+  const showEverything = fixQueue.clearFilterOnClose && !opts.keepFilter;
+  fixQueue.unsubDrawer?.();
+  fixQueue = null;
+  fixFlow = null;
+  document.body.classList.remove('fix-flow-active');
+  clearFixFocus();
+  hideDrawer();
+  if (showEverything) applyIssueFilter(null);
+  else if (healthResult) renderKpiDashboard(healthResult);
+}
+
+/** The fix the bar above a narrowed list offers: cover art and track info
+ *  open their own tool; a kind fixed track by track opens the queue on it. */
+function fixActiveProblem(): void {
+  const code = activeIssueCode;
+  if (!healthResult || !code) return;
+  const kind = kindFix(code);
+  if (kind === 'art') { launchAlbumArtFix(); return; }
+  if (kind === 'tags') { void launchBulkPopulate(code as 'MISSING_TAGS' | 'SPARSE_TAGS'); return; }
+  if (kind !== 'tracks') return;
+  if (tracksForIssue(code).length === 0) {
+    showToast('info', 'Nothing to fix here', 'None of the tracks shown have this problem.');
     return;
   }
-  // Show the tracks the fix works through, then start it.
-  if (activeIssueCode !== code) setIssueFilter(code);
-  enterFixFlow();
+  startFixQueue([code], false);
+}
+
+/** Quality is fixed on Playlists: Upgrade quality's list if one is open, else
+ *  the "Add a playlist" card on its Rekordbox row. */
+function openUpgradeQuality(): void {
+  exitFixQueue();
+  void navigateTo('source');
+  showFlowOrPicker('upgrade', 'upgrade-playlist');
 }
 
 /**
  * "What needs fixing": the ranked kinds of problem, each with what it means.
  * A row narrows the list to those tracks; the one main action walks them all
- * in order (the guided path above).
+ * in order (the fix queue above).
  */
 function renderProblemList(): void {
   if (!healthResult || !issueListEl) return;
 
   const entries = rankedProblems();
-  const counts = new Map(entries);
-  const guideOn = !!guideCodes;
-  const guide = document.getElementById('lib-guide');
   const startBtn = document.getElementById('lib-guide-start') as HTMLButtonElement | null;
-  const head = problemsCard?.querySelector<HTMLElement>('.lib-problems-head');
 
-  if (problemsCard) {
-    problemsCard.hidden = entries.length === 0 && !activeIssueCode && !guideOn;
-    problemsCard.classList.toggle('is-guiding', guideOn);
-  }
-  if (guide) guide.hidden = !guideOn;
-  if (head) head.hidden = guideOn;
-  issueListEl.hidden = guideOn;
-  if (guideOn) {
-    if (problemsMoreBtn) problemsMoreBtn.hidden = true;
-    renderGuide(counts);
-    return;
-  }
+  if (problemsCard) problemsCard.hidden = entries.length === 0 && !activeIssueCode;
 
   // One main action per view: while the list is narrowed, the filter bar's
-  // fix is it, and the guided path steps back to secondary.
+  // fix is it, and this steps back to secondary. While the queue is open, the
+  // drawer holds the fixes.
   if (startBtn) {
     const narrowed = !!activeIssueCode || !!activeHealthFilter;
     startBtn.className = `${narrowed ? 'btn-secondary' : 'btn-primary'} btn-sm`;
-    startBtn.hidden = entries.length === 0;
+    startBtn.hidden = entries.length === 0 || !!fixQueue;
   }
 
   // The active one stays visible even when it ranks below the fold.
@@ -1047,6 +1050,9 @@ function renderProblemList(): void {
       : `Show all ${entries.length} kinds of problem`;
     problemsMoreBtn.setAttribute('aria-expanded', String(showAllProblems));
   }
+
+  // The queue's drawer shows the current kind's count and fix: keep it current.
+  if (fixQueue) renderFixQueue();
 }
 
 /**
@@ -1067,7 +1073,7 @@ function tracksForIssue(code: string): LibraryHealthTrack[] {
 }
 
 // ========== Missing Album Art Entry Point ==========
-// Reached through "No cover art" → Add cover art (enterFixFlow).
+// Reached through "No cover art" → Add cover art (the fix queue, or the bar above a narrowed list).
 
 function launchAlbumArtFix(): void {
   if (!healthResult) return;
@@ -1105,7 +1111,7 @@ function renderFilterBar(shownCount: number): void {
   const btn = document.getElementById('fix-flow-start') as HTMLButtonElement | null;
   if (btn && !btn.dataset.wired) {
     btn.dataset.wired = '1';
-    btn.addEventListener('click', enterFixFlow);
+    btn.addEventListener('click', fixActiveProblem);
   }
   if (!filterBar || !filterText) return;
 
@@ -1137,8 +1143,8 @@ function renderFilterBar(shownCount: number): void {
   if (!btn || bulkPopulateRunning) return;
   const count = issueOn && healthResult ? tracksForIssue(activeIssueCode!).length : 0;
   const fix = issueOn ? problemFix(activeIssueCode!) : null;
-  // While the guided path runs, its card holds the fix button.
-  const flowable = !guideCodes && fix && activeIssueCode !== 'LOSSY_FORMAT' && activeIssueCode !== 'LOW_BITRATE';
+  // While the fix queue is open, its drawer holds the fix button.
+  const flowable = !fixQueue && fix && activeIssueCode !== 'LOSSY_FORMAT' && activeIssueCode !== 'LOW_BITRATE';
   btn.style.display = count > 0 && flowable ? '' : 'none';
   if (!(count > 0 && flowable)) return;
 
@@ -1985,96 +1991,159 @@ function getActionForIssueCode(track: LibraryHealthTrack, issueCode: string): Su
   return issue?.suggestedAction ?? 'none';
 }
 
-function renderFixFlowDrawer(): void {
-  if (!fixFlow) return;
-  const track = getFixFlowTrack();
+/** One track of a kind fixed track by track: what's wrong with it, the fix, and the way on. */
+function fixTrackHtml(flow: FixFlowState, track: LibraryHealthTrack): string {
+  const action = getActionForIssueCode(track, flow.issueCode);
+  const issue = track.issues.find(i => i.code === flow.issueCode);
+  const specifics = issueSpecifics(flow.issueCode, track);
+  const tech = [issue?.message, issue?.detail].filter(Boolean).join(' — ');
 
-  if (!track) {
-    // Show completion state
-    const pct = fixFlow.trackPaths.length > 0 ? Math.round((fixFlow.fixedCount / fixFlow.trackPaths.length) * 100) : 100;
-    setDrawerTitle('Fix one by one');
-    setDrawerContent(`
-      <div class="fix-flow-content">
-        <div class="fix-flow-complete">
-          <div class="fix-flow-complete-icon">${icons.success}</div>
-          <div class="fix-flow-complete-text">
-            ${fixFlow.fixedCount > 0 ? 'All done! ' : ''}Fixed ${fixFlow.fixedCount.toLocaleString()} of ${plural(fixFlow.trackPaths.length, 'track')}.
-          </div>
-          <div class="fix-flow-progress">
-            <div class="fix-flow-progress-bar"><div class="fix-flow-progress-fill" style="width:${pct}%"></div></div>
-          </div>
-          <button class="btn-secondary btn-sm fix-flow-done" style="margin-top:12px" data-tooltip="Close this panel">Close</button>
-        </div>
-      </div>
-    `);
-    const body = getDrawerBody();
-    body.querySelector('.fix-flow-done')?.addEventListener('click', exitFixFlow);
-    return;
-  }
-
-  const action = getActionForIssueCode(track, fixFlow.issueCode);
-  const issue = track.issues.find(i => i.code === fixFlow!.issueCode);
-  const sev = issue ? (issueSeverities[issue.code] ?? issue.severity) : 'warning';
-  const label = issueDescriptions[fixFlow.issueCode] || fixFlow.issueCode;
-  const message = [issueWhy[fixFlow.issueCode], issueSpecifics(fixFlow.issueCode, track)].filter(Boolean).join(' ');
-  const tech = [issue?.message, issue?.detail].filter(Boolean).join(' \u2014 ');
-
-  // Progress
-  const remaining = fixFlow.trackPaths.filter(fp => healthResult!.tracks.some(t => t.filePath === fp)).length;
-  const done = fixFlow.trackPaths.length - remaining;
-  const pos = done + 1;
-  const total = fixFlow.trackPaths.length;
-  const pct = Math.round((done / total) * 100);
+  // Where the walk is, skipped tracks included.
+  const total = flow.trackPaths.length;
+  const pct = Math.round((flow.currentIndex / total) * 100);
 
   const isNone = action === 'none';
   const applyBtn = getFixActionButton(action);
-
-  setDrawerTitle('Fix one by one');
-  setDrawerContent(`
-    <div class="fix-flow-content">
-      <div class="fix-flow-progress">
-        <span class="fix-flow-counter">Track ${pos.toLocaleString()} of ${total.toLocaleString()}</span>
-        <div class="fix-flow-progress-bar"><div class="fix-flow-progress-fill" style="width:${pct}%"></div></div>
-      </div>
-
-      <div class="fix-flow-track-info">
-        <div class="fix-flow-track-title">${esc(track.title || track.fileName)}</div>
-        <div class="fix-flow-track-artist">${esc(track.artist || 'Unknown artist')}</div>
-      </div>
-
-      <div class="fix-flow-issue">
-        <div class="fix-flow-issue-badge ${esc(sev)}">${esc(label)}</div>
-        <div class="fix-flow-issue-message">${esc(message)}</div>
-        ${tech ? `<details class="inspector-tech fix-flow-issue-detail"><summary>Technical details</summary><p>${esc(tech)}</p></details>` : ''}
-      </div>
-
-      <div class="fix-flow-action-desc">
-        ${icons.wrench}
-        <span>${getFixActionDescription(action)}</span>
-      </div>
-
-      <div class="fix-flow-buttons">
-        ${isNone
-          ? `<button class="btn-primary fix-flow-skip-primary" data-tooltip="Move on to the next track">Skip</button>`
-          : `<button class="${applyBtn.cls} fix-flow-apply" data-tooltip="Do this for this track only, then show the next one">${esc(applyBtn.label)}</button>
-             <button class="btn-ghost fix-flow-skip" data-tooltip="Leave this track as it is and show the next one">Skip</button>`
-        }
-      </div>
-
-      <div class="fix-flow-nav">
-        <button class="btn-ghost btn-sm fix-flow-prev" ${fixFlow.currentIndex === 0 ? 'disabled' : ''} data-tooltip="Go back to the previous track" data-tooltip-disabled="This is the first track">Previous track</button>
-        <button class="btn-ghost btn-sm fix-flow-next" data-tooltip="Show the next track without changing this one">Next track</button>
-      </div>
+  return `
+    <div class="fix-flow-progress">
+      <span class="fix-flow-counter">Track ${(flow.currentIndex + 1).toLocaleString()} of ${total.toLocaleString()}</span>
+      <div class="fix-flow-progress-bar"><div class="fix-flow-progress-fill" style="width:${pct}%"></div></div>
     </div>
-  `);
 
-  // Wire events
+    <div class="fix-flow-track-info">
+      <div class="fix-flow-track-title">${esc(track.title || track.fileName)}</div>
+      <div class="fix-flow-track-artist">${esc(track.artist || 'Unknown artist')}</div>
+    </div>
+
+    ${specifics || tech ? `<div class="fix-flow-issue">
+      ${specifics ? `<div class="fix-flow-issue-message">${esc(specifics)}</div>` : ''}
+      ${tech ? `<details class="inspector-tech fix-flow-issue-detail"><summary>Technical details</summary><p>${esc(tech)}</p></details>` : ''}
+    </div>` : ''}
+
+    <div class="fix-flow-action-desc">
+      ${icons.wrench}
+      <span>${getFixActionDescription(action)}</span>
+    </div>
+
+    <div class="fix-flow-buttons">
+      ${isNone
+        ? `<button class="btn-primary fix-flow-skip-primary" data-tooltip="Move on to the next track">Skip</button>`
+        : `<button class="${applyBtn.cls} fix-flow-apply" data-tooltip="Do this for this track only, then show the next one">${esc(applyBtn.label)}</button>
+           <button class="btn-ghost fix-flow-skip" data-tooltip="Leave this track as it is and show the next one">Skip</button>`
+      }
+    </div>
+
+    <div class="fix-flow-nav">
+      <button class="btn-ghost btn-sm fix-flow-prev" ${flow.currentIndex === 0 ? 'disabled' : ''} data-tooltip="Go back to the previous track" data-tooltip-disabled="This is the first track">Previous track</button>
+      <button class="btn-ghost btn-sm fix-flow-next" data-tooltip="Show the next track without changing this one">Next track</button>
+    </div>`;
+}
+
+/** What the queue shows for the kind it's on, under the kind's own heading. */
+function fixKindBodyHtml(code: string, n: number, multi: boolean): string {
+  if (fixFlow) {
+    const track = getFixFlowTrack();
+    if (track) return fixTrackHtml(fixFlow, track);
+    // Every track of this kind has been shown.
+    const total = fixFlow.trackPaths.length;
+    const pct = total > 0 ? Math.round((fixFlow.fixedCount / total) * 100) : 100;
+    return `
+      <div class="fix-flow-complete">
+        <div class="fix-flow-complete-icon">${icons.success}</div>
+        <div class="fix-flow-complete-text">
+          ${fixFlow.fixedCount > 0 ? 'All done! ' : ''}Fixed ${fixFlow.fixedCount.toLocaleString()} of ${plural(total, 'track')}.
+        </div>
+        <div class="fix-flow-progress">
+          <div class="fix-flow-progress-bar"><div class="fix-flow-progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${multi ? '' : '<button class="btn-secondary btn-sm" style="margin-top:12px" data-queue="close" data-tooltip="Close this panel">Close</button>'}
+      </div>`;
+  }
+  if (n === 0) return '<p class="fix-queue-hint">Nothing left to fix here.</p>';
+
+  const hint = issueFixHint[code] ? `<p class="fix-queue-hint"><strong>What to do:</strong> ${esc(issueFixHint[code])}</p>` : '';
+  const kind = kindFix(code);
+  const fix = problemFix(code);
+  const tracksWord = plural(n, 'track');
+  const button = kind === 'art' ? `<button class="btn-primary fix-queue-batch" data-queue="art" data-tooltip="${esc(fix?.hint ?? '')}">Add cover art to ${tracksWord}</button>`
+    // A fill-in that's running shows on the button; the list redraws under it meanwhile.
+    : kind === 'tags' ? (bulkPopulateRunning
+      ? '<button class="btn-primary fix-queue-batch" data-queue="tags" disabled>Filling in track info\u2026</button>'
+      : `<button class="btn-primary fix-queue-batch" data-queue="tags" data-tooltip="${esc(fix?.hint ?? '')}">Fill in info for ${tracksWord}</button>`)
+    : kind === 'upgrade' ? `<button class="btn-primary" data-queue="upgrade" data-tooltip="${esc(fix?.hint ?? '')}">Upgrade quality</button>`
+    : '';
+  return `
+    ${hint}
+    ${button ? `<div class="fix-queue-actions">${button}</div>` : '<p class="fix-queue-hint">Track Lab can’t fix this one for you. Click a track in the list to see its details.</p>'}`;
+}
+
+function renderFixQueue(): void {
+  if (!fixQueue || fixFlow?.applying) return;
+  const { codes, index } = fixQueue;
+  const multi = codes.length > 1;
+  setDrawerTitle(multi ? 'Fix what needs fixing' : 'Fix one by one');
+
+  if (index >= codes.length) {
+    setDrawerContent(`
+      <div class="fix-flow-content">
+        <div class="fix-queue-done">
+          <span class="fix-queue-done-icon">${ICON.ok}</span>
+          <div>
+            <h4 class="fix-queue-kind">You’ve been through every kind of problem</h4>
+            <p class="fix-queue-why">${fixQueue.fixedCount > 0 ? `${plural(fixQueue.fixedCount, 'track')} fixed one by one. ` : ''}Anything you skipped is still listed under What needs fixing. Check again any time to see what’s left.</p>
+          </div>
+        </div>
+        <div class="fix-queue-nav">
+          <button class="btn-ghost btn-sm" data-queue="back">Back</button>
+          <button class="btn-primary btn-sm" data-queue="close">Done</button>
+        </div>
+      </div>`);
+  } else {
+    const code = codes[index];
+    const n = tracksForIssue(code).length;
+    const sev = issueSeverities[code] || 'warning';
+    const pill = n === 0 ? '<span class="status-pill status-pill--ok">All fixed</span>'
+      : `<span class="status-pill ${sev === 'error' ? 'status-pill--danger' : 'status-pill--warn'}">${plural(n, 'track')}</span>`;
+    setDrawerContent(`
+      <div class="fix-flow-content">
+        ${multi ? `
+          <div class="fix-queue-head"><span class="fix-queue-step">Problem ${index + 1} of ${codes.length}</span></div>
+          <div class="fix-queue-progress" aria-hidden="true"><div style="width:${Math.round((index / codes.length) * 100)}%"></div></div>` : ''}
+        <h4 class="fix-queue-kind fix-queue-kind--${sev}">
+          <span class="lib-problem-icon">${sev === 'error' ? ICON.stop : ICON.warn}</span>
+          <span>${esc(issueDescriptions[code] || code)}</span>
+          ${pill}
+        </h4>
+        <p class="fix-queue-why">${esc(issueWhy[code] || '')}</p>
+        <div class="fix-queue-body">${fixKindBodyHtml(code, n, multi)}</div>
+        ${multi ? `
+          <div class="fix-queue-nav">
+            <button class="btn-ghost btn-sm" data-queue="back" ${index === 0 ? 'disabled data-tooltip-disabled="This is the first problem"' : 'data-tooltip="Go back to the previous kind of problem"'}>Previous problem</button>
+            <button class="btn-secondary btn-sm" data-queue="next" data-tooltip="Leave what’s left of this one as it is and move on">${index + 1 < codes.length ? 'Next problem' : 'Finish'}</button>
+          </div>` : ''}
+        <p class="card-actions-note fix-queue-note">${ICON.ok}<span>Nothing changes until you choose a fix. Skipping leaves the tracks as they are.</span></p>
+      </div>`);
+  }
+
   const body = getDrawerBody();
   body.querySelector('.fix-flow-apply')?.addEventListener('click', fixFlowApply);
   body.querySelector('.fix-flow-skip')?.addEventListener('click', () => fixFlowAdvance(1));
   body.querySelector('.fix-flow-skip-primary')?.addEventListener('click', () => fixFlowAdvance(1));
   body.querySelector('.fix-flow-prev')?.addEventListener('click', () => fixFlowAdvance(-1));
   body.querySelector('.fix-flow-next')?.addEventListener('click', () => fixFlowAdvance(1));
+  body.querySelectorAll<HTMLButtonElement>('[data-queue]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!fixQueue || fixFlow?.applying) return;
+      const what = btn.dataset.queue;
+      const code = fixQueue.codes[fixQueue.index];
+      if (what === 'close') exitFixQueue();
+      else if (what === 'next') showQueueKind(fixQueue.index + 1);
+      else if (what === 'back') showQueueKind(fixQueue.index - 1);
+      else if (what === 'art') launchAlbumArtFix();
+      else if (what === 'tags') void launchBulkPopulate(code as 'MISSING_TAGS' | 'SPARSE_TAGS');
+      else if (what === 'upgrade') openUpgradeQuality();
+    });
+  });
 }
 
 
@@ -2104,7 +2173,7 @@ async function launchBulkPopulate(issueCode: 'MISSING_TAGS' | 'SPARSE_TAGS'): Pr
 
   bulkPopulateRunning = true;
   const paint = (text: string) => {
-    document.querySelectorAll<HTMLButtonElement>('#fix-flow-start, .lib-guide-fix').forEach(b => { b.disabled = true; b.textContent = text; });
+    document.querySelectorAll<HTMLButtonElement>('#fix-flow-start, .fix-queue-batch[data-queue="tags"]').forEach(b => { b.disabled = true; b.textContent = text; });
   };
   paint(`Filling in 0 of ${tracks.length.toLocaleString()}\u2026`);
   setStatus(`Filling in track info (0 of ${tracks.length.toLocaleString()})\u2026`);
@@ -2153,75 +2222,10 @@ async function launchBulkPopulate(issueCode: 'MISSING_TAGS' | 'SPARSE_TAGS'): Pr
   } finally {
     offProgress();
     bulkPopulateRunning = false;
-    document.querySelectorAll<HTMLButtonElement>('#fix-flow-start, .lib-guide-fix').forEach(b => { b.disabled = false; });
+    document.querySelectorAll<HTMLButtonElement>('#fix-flow-start, .fix-queue-batch[data-queue="tags"]').forEach(b => { b.disabled = false; });
     // Re-render the fix buttons (the count may have dropped to zero)
     renderCompactList();
   }
-}
-
-function enterFixFlow(): void {
-  if (!healthResult || !activeIssueCode) return;
-
-  // Album art gets a dedicated full-screen flow; other issue codes use the drawer.
-  if (activeIssueCode === 'MISSING_ALBUM_ART') {
-    launchAlbumArtFix();
-    return;
-  }
-
-  // Missing / sparse tag issues batch-run the autopopulate process (one
-  // Spotify+Beatport search per track) rather than walking a per-track drawer.
-  if (activeIssueCode === 'MISSING_TAGS' || activeIssueCode === 'SPARSE_TAGS') {
-    const code = activeIssueCode;
-    void launchBulkPopulate(code);
-    return;
-  }
-
-  const filtered = tracksForIssue(activeIssueCode);
-  if (filtered.length === 0) {
-    showToast('info', 'Nothing to fix here', 'None of the tracks shown have this problem.');
-    return;
-  }
-
-  closeInspector();
-
-  fixFlow = {
-    issueCode: activeIssueCode,
-    trackPaths: filtered.map(t => t.filePath),
-    currentIndex: 0,
-    applying: false,
-    fixedCount: 0,
-    unsubDrawer: null,
-  };
-
-  // Skip to first track that still exists
-  skipToNextExisting(1);
-
-  document.body.classList.add('fix-flow-active');
-
-  // Listen for drawer close to exit fix flow
-  fixFlow.unsubDrawer = onDrawerStateChange((state) => {
-    if (state === 'hidden' && fixFlow) exitFixFlow();
-  });
-
-  renderFixFlowDrawer();
-  expandDrawer();
-  highlightFixFlowTrack();
-}
-
-function exitFixFlow(): void {
-  if (!fixFlow) return;
-  fixFlow.unsubDrawer?.();
-  fixFlow = null;
-
-  document.body.classList.remove('fix-flow-active');
-
-  const list = document.getElementById('browse-compact-list');
-  if (list) {
-    list.querySelectorAll('.bv4-row.fix-flow-focus').forEach(r => r.classList.remove('fix-flow-focus'));
-  }
-
-  hideDrawer();
-  if (healthResult) renderKpiDashboard(healthResult);
 }
 
 function skipToNextExisting(direction: 1 | -1): boolean {
@@ -2246,11 +2250,9 @@ function fixFlowAdvance(direction: 1 | -1): void {
   if (!skipToNextExisting(direction)) {
     // Reached end
     if (direction > 0) {
-      // Show completion
-      renderFixFlowDrawer();
-      // Clear row highlight
-      const list = document.getElementById('browse-compact-list');
-      if (list) list.querySelectorAll('.bv4-row.fix-flow-focus').forEach(r => r.classList.remove('fix-flow-focus'));
+      // Show what was fixed for this kind
+      renderFixQueue();
+      clearFixFocus();
       return;
     }
     // Going backwards past start — clamp
@@ -2258,7 +2260,7 @@ function fixFlowAdvance(direction: 1 | -1): void {
     skipToNextExisting(1);
   }
 
-  renderFixFlowDrawer();
+  renderFixQueue();
   highlightFixFlowTrack();
 }
 
@@ -2316,11 +2318,14 @@ async function fixFlowApply(): Promise<void> {
   // The flow may have been closed while this ran (Escape, the drawer's close
   // button, an issue chip); the file work above still counts, the flow doesn't.
   if (!fixFlow) return;
-  if (success) fixFlow.fixedCount++;
+  if (success) {
+    fixFlow.fixedCount++;
+    if (fixQueue) fixQueue.fixedCount++;
+  }
   fixFlow.applying = false;
   // A cancelled (or failed) Move to Trash stays on this track instead of
   // skipping past it.
-  if (action === 'delete' && !success) renderFixFlowDrawer();
+  if (action === 'delete' && !success) renderFixQueue();
   else fixFlowAdvance(1);
 }
 
@@ -2454,7 +2459,7 @@ export function initLibrary(): void {
     showAllProblems = !showAllProblems;
     renderProblemList();
   });
-  document.getElementById('lib-guide-start')?.addEventListener('click', startGuide);
+  document.getElementById('lib-guide-start')?.addEventListener('click', startFixEverything);
 
   // Service status click handlers
   document.getElementById('spotify-status')?.addEventListener('click', async () => {
@@ -2473,8 +2478,6 @@ export function initLibrary(): void {
     openSettingsTo('beatport');
   });
 
-  // Connected devices auto-detection
-  initConnectedDevices();
 
   // Manual library rescan
   runLibraryScanBtn?.addEventListener('click', () => {
