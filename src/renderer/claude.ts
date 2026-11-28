@@ -829,7 +829,7 @@ function ensureInjected(): void {
 // downloads form below.
 
 const SPOTIFY_PLAYLIST_RE = /open\.spotify\.com\/(?:intl-[a-z-]+\/)?playlist\/[A-Za-z0-9]+|^spotify:playlist:[A-Za-z0-9]+/i;
-const SOUNDCLOUD_SET_RE = /(?:^|\/\/)(?:www\.|m\.)?soundcloud\.com\/[^/\s]+\/sets\/[^/\s?]+|on\.soundcloud\.com\//i;
+const SOUNDCLOUD_SET_RE = /(?:^|\/\/)(?:www\.|m\.)?soundcloud\.com\/(?:[^/\s]+\/sets\/[^/\s?]+|you\/likes\b)|on\.soundcloud\.com\//i;
 
 let skillCsv: string | null = null;
 let skillPlaylistsLoaded = false;
@@ -840,7 +840,7 @@ function skillSourceSpec(): { spec: { kind: 'spotify' | 'soundcloud' | 'csv'; re
   const link = ($<HTMLInputElement>('skill-source-link')?.value ?? '').trim();
   if (!link) return { spec: null, help: '' };
   if (SPOTIFY_PLAYLIST_RE.test(link)) return { spec: { kind: 'spotify', ref: link }, help: 'A Spotify playlist.' };
-  if (SOUNDCLOUD_SET_RE.test(link)) return { spec: { kind: 'soundcloud', ref: link }, help: 'A SoundCloud set.' };
+  if (SOUNDCLOUD_SET_RE.test(link)) return { spec: { kind: 'soundcloud', ref: link }, help: /you\/likes/i.test(link) ? 'Your SoundCloud likes.' : 'A SoundCloud set.' };
   if (!looksLikeLink(link)) return { spec: null, help: 'Pick a playlist from the list, or paste a link.', searching: true };
   return { spec: null, help: "That isn't a Spotify playlist or a SoundCloud set link." };
 }

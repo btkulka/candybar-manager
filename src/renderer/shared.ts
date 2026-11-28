@@ -272,6 +272,9 @@ declare global {
       onHealthScanProgress: (callback: (payload: { id: string; phase: string; current: number; total: number }) => void) => void;
       ignoreTrack: (key: string, artist: string, title: string) => Promise<{ success: boolean }>;
       unignoreTrack: (key: string) => Promise<{ success: boolean }>;
+      libraryLinksSearch: (args: { query?: string; near?: { artist: string; title: string }; rekordboxOnly?: boolean; limit?: number }) => Promise<import('../types').LibraryPickSearch>;
+      libraryLinksLink: (args: { artist: string; title: string; filePath: string }) => Promise<{ success: boolean; link?: import('../types').LibraryLink; track?: import('../types').LibraryPickTrack; error?: string }>;
+      libraryLinksUnlink: (args: { artist: string; title: string }) => Promise<{ success: boolean; removed?: boolean; error?: string }>;
       getIgnoredTracks: () => Promise<Array<{ key: string; artist: string; title: string; ignored_at: string }>>;
       dismissDuplicate: (track1Artist: string, track1Title: string, track2Artist: string, track2Title: string) => Promise<{ success: boolean }>;
       dismissHealthIssue: (libraryRoot: string, filePath: string, issueCode: string) => Promise<{ success: boolean }>;

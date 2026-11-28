@@ -3,7 +3,7 @@ import path from 'path';
 import { app } from 'electron';
 import { createScopedLogger } from './logger';
 import { makeTagKey } from './stringUtils';
-import type { SavedSource, SavedSourceInput, SavedSourceKind } from '../types';
+import type { SavedSource, SavedSourceInput, SavedSourceKind, LibraryLink } from '../types';
 
 const log = createScopedLogger('DB');
 
@@ -213,6 +213,22 @@ export function initDatabase(dbPath: string = path.join(app.getPath('userData'),
         not_for_sale INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         last_checked_at INTEGER NOT NULL
+      )
+    `);
+    // "I have it" on Find & buy: a playlist track linked by hand to the library
+    // track it is. lib/sourcing/read_library.py reads it and every check counts
+    // the playlist track as owned. Keyed like the check keys a track
+    // (makeTrackKey of the playlist's artist and title).
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS library_links (
+        key TEXT PRIMARY KEY,
+        artist TEXT NOT NULL,
+        title TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        rb_id TEXT,
+        lib_artist TEXT NOT NULL DEFAULT '',
+        lib_title TEXT NOT NULL DEFAULT '',
+        linked_at TEXT NOT NULL DEFAULT (datetime('now'))
       )
     `);
     runMigrations(db);
@@ -752,4 +768,40 @@ export function renameSavedSource(id: number, name: string | null): SavedSource 
 /** Forget a saved source. The playlist itself (or the CSV file) isn't touched. */
 export function removeSavedSource(id: number): boolean {
   return getDb().prepare('DELETE FROM saved_sources WHERE id = ?').run(id).changes > 0;
+}
+
+// ========== Library links ("I have it" on Find & buy) ==========
+
+type LibraryLinkRow = {
+  key: string; artist: string; title: string; file_path: string; rb_id: string | null;
+  lib_artist: string; lib_title: string; linked_at: string;
+};
+
+function libraryLinkFromRow(r: LibraryLinkRow): LibraryLink {
+  return {
+    key: r.key, artist: r.artist, title: r.title, filePath: r.file_path, rbId: r.rb_id,
+    libArtist: r.lib_artist, libTitle: r.lib_title, linkedAt: r.linked_at,
+  };
+}
+
+/** Link a playlist track (by key) to a library track, replacing any earlier link. */
+export function saveLibraryLink(link: Omit<LibraryLink, 'linkedAt'>): LibraryLink {
+  const d = getDb();
+  d.prepare(`
+    INSERT INTO library_links (key, artist, title, file_path, rb_id, lib_artist, lib_title, linked_at)
+    VALUES (@key, @artist, @title, @filePath, @rbId, @libArtist, @libTitle, datetime('now'))
+    ON CONFLICT(key) DO UPDATE SET
+      artist = excluded.artist, title = excluded.title, file_path = excluded.file_path, rb_id = excluded.rb_id,
+      lib_artist = excluded.lib_artist, lib_title = excluded.lib_title, linked_at = excluded.linked_at
+  `).run({ ...link, rbId: link.rbId ?? null });
+  return libraryLinkFromRow(d.prepare('SELECT * FROM library_links WHERE key = ?').get(link.key) as LibraryLinkRow);
+}
+
+/** True when there was a link to remove. */
+export function removeLibraryLink(key: string): boolean {
+  return getDb().prepare('DELETE FROM library_links WHERE key = ?').run(key).changes > 0;
+}
+
+export function listLibraryLinks(): LibraryLink[] {
+  return (getDb().prepare('SELECT * FROM library_links ORDER BY linked_at DESC, key').all() as LibraryLinkRow[]).map(libraryLinkFromRow);
 }

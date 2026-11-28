@@ -81,12 +81,12 @@ def rekordbox_rows(db):
 
 
 def read_candybar():
-    """The app's library scan + the ignore list."""
+    """The app's library scan, the ignore list, and the hand-made links."""
     if not os.path.exists(CANDYBAR_DB):
-        return [], []
+        return [], [], []
     con = sqlite3.connect("file:%s?mode=ro" % CANDYBAR_DB, uri=True)
     con.row_factory = sqlite3.Row
-    tracks, ignored = [], []
+    tracks, ignored, links = [], [], []
     try:
         for r in con.execute(
             "SELECT artist, title, album, file_path, container, codec, "
@@ -113,8 +113,17 @@ def read_candybar():
         ignored = [r[0] for r in con.execute("SELECT key FROM ignored_tracks")]
     except sqlite3.Error:
         pass
+    # Playlist tracks Ben linked to a library track by hand (Find & buy's
+    # "I have it"). A DB from before links existed has no such table.
+    try:
+        links = [
+            {"key": r["key"], "file_path": r["file_path"], "rb_id": r["rb_id"]}
+            for r in con.execute("SELECT key, file_path, rb_id FROM library_links")
+        ]
+    except sqlite3.Error:
+        pass
     con.close()
-    return tracks, ignored
+    return tracks, ignored, links
 
 
 def main():
@@ -131,10 +140,10 @@ def main():
         stats["rekordbox_off"] = True
 
     try:
-        cb, ignored = read_candybar()
+        cb, ignored, links = read_candybar()
         stats["candybar"] = len(cb)
     except Exception as e:
-        cb, ignored = [], []
+        cb, ignored, links = [], [], []
         stats["errors"].append("candybar: %s" % e)
 
     # Rekordbox rows win on path collision; candybar rows then contribute both
@@ -154,7 +163,7 @@ def main():
 
     tracks = [t for t in by_path.values() if t["artist"] or t["title"]]
     # One write of a finished document: never half a JSON object on stdout.
-    sys.stdout.write(json.dumps({"tracks": tracks, "ignored": ignored, "stats": stats}))
+    sys.stdout.write(json.dumps({"tracks": tracks, "ignored": ignored, "links": links, "stats": stats}))
 
 
 if __name__ == "__main__":

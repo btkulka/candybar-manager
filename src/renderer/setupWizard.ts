@@ -364,6 +364,13 @@ const VIEWS: Record<StepId, () => StepView> = {
       </div>
       <div class="field"><label for="setup-phone">Phone <span class="setup-optional">(for the pages that ask for one)</span></label>
         <input type="tel" id="setup-phone" value="${escapeHtml(config!.gatePhone ?? '')}" placeholder="Phone number" autocomplete="tel" /></div>
+      <div class="field"><label for="setup-birth-date">Birthday and gender <span class="setup-optional">(optional, for the pages that ask)</span></label>
+        <div class="setting-name-pair">
+          <input type="date" id="setup-birth-date" value="${escapeHtml(config!.gateBirthDate ?? '')}" autocomplete="bday" aria-label="Date of birth" />
+          <select id="setup-gender" autocomplete="sex" aria-label="Gender">
+            ${['', 'Male', 'Female', 'Non-binary', 'Prefer not to say'].map(g => `<option value="${g}"${(config!.gateGender ?? '') === g ? ' selected' : ''}>${g || 'Gender (not set)'}</option>`).join('')}
+          </select>
+        </div></div>
       <div class="field"><label for="setup-gate-comment">Comment <span class="setup-optional">(optional)</span></label>
         <input type="text" id="setup-gate-comment" value="${escapeHtml(config!.gateComment ?? '')}" maxlength="280" placeholder="What pages that want a comment get" />
         <p class="field-hint">A few pages post a comment on the SoundCloud track for you. Leave it empty and those ones wait for you instead.</p></div>
@@ -649,6 +656,7 @@ const SETTINGS_ADDRESS_FIELDS = [
   ['gateAddressLine1', 'setting-gate-addr-line1'], ['gateCity', 'setting-gate-addr-city'], ['gateRegion', 'setting-gate-addr-region'],
   ['gatePostcode', 'setting-gate-addr-postcode'], ['gateCountry', 'setting-gate-addr-country'],
   ['gatePhone', 'setting-gate-phone'],
+  ['gateBirthDate', 'setting-gate-birth-date'], ['gateGender', 'setting-gate-gender'],
 ] as const;
 
 async function saveDetails(): Promise<void> {
@@ -662,6 +670,7 @@ async function saveDetails(): Promise<void> {
     gateAddressLine1: val('setup-addr-line1'), gateCity: val('setup-addr-city'), gateRegion: val('setup-addr-region'),
     gatePostcode: val('setup-addr-postcode'), gateCountry: val('setup-addr-country'),
     gatePhone: val('setup-phone'),
+    gateBirthDate: val('setup-birth-date'), gateGender: val('setup-gender'),
   };
   if (gateEmail && !EMAIL_RE.test(gateEmail)) {
     showToast('error', 'That email doesn\'t look right', 'Check it, or leave it empty to add it later.');

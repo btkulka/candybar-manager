@@ -85,6 +85,8 @@ function parseArgs(argv) {
     else if (a === '--no-email') args.noEmail = true;
     else if (a === '--postcode') args.postcode = argv[++i];
     else if (a === '--phone') args.phone = argv[++i];
+    else if (a === '--birth-date') args.birthDate = argv[++i];
+    else if (a === '--gender') args.gender = argv[++i];
     else if (a === '--sc-account') args.scAccount = argv[++i];
     else if (a === '--comment') args.comment = argv[++i];
     else if (a === '--first-name') (args.name ??= { first: '', last: '' }).first = argv[++i];
@@ -113,6 +115,8 @@ function parseArgs(argv) {
     args.address ??= c.gateAddress;
     args.postcode ??= c.gateAddress?.postcode || undefined;
     args.phone ??= c.gatePhone || undefined;
+    args.birthDate ??= c.gateBirthDate || undefined;
+    args.gender ??= c.gateGender || undefined;
   }
   return args;
 }
@@ -446,7 +450,7 @@ async function main() {
             outcome = { status: 'deferred', reason: 'SoundCloud is refusing account actions from this account for now (HTTP 403: a write limit); run it again later' };
           } else {
             const r = await runGate(browser.ctx, row, {
-              log, tmpDir: tmp, email: args.email || null, postcode: args.postcode || null, phone: args.phone || null, comment: args.comment, scActions: args.scActions, dropLossy: !!args.dropLossy, name: args.name, address: args.address,
+              log, tmpDir: tmp, email: args.email || null, postcode: args.postcode || null, phone: args.phone || null, birthDate: args.birthDate || null, gender: args.gender || null, comment: args.comment, scActions: args.scActions, dropLossy: !!args.dropLossy, name: args.name, address: args.address,
               assistMs: args.assist * 1000, gateTimeoutMs: args.gateTimeout * 1000,
               sc: { page: browser.page, sess },
             });

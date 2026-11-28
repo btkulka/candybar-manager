@@ -15,6 +15,7 @@
 import path from 'path';
 import { normalizeBasic } from './stringUtils';
 import type { CheckResult, TrackRecord, MatchedTrack, UncertainMatch, MissingTrack } from './musicLibraryCheck';
+import type { LibraryPickTrack } from '../types';
 
 /** What read_library.py reports about the sources it read. */
 export type OwnershipStats = {
@@ -40,6 +41,8 @@ export type OwnershipRow = {
   } | null;
   libraryStatus: 'owned' | 'probable' | 'missing';
   reason?: string;
+  /** Owned because Ben linked it by hand (library_links), not by name. */
+  linked?: boolean;
 };
 
 export type OwnershipBuckets = {
@@ -94,7 +97,10 @@ export function bucketsToCheckResult(tracks: TrackRecord[], buckets: OwnershipBu
 
   const matchedTracks: MatchedTrack[] = buckets.owned.map(row => {
     const lib = libraryTrackOf(row);
-    return { ...src(row), filePath: lib.filePath, confidence: row.libraryConfidence, matchedLibraryTrack: lib };
+    return {
+      ...src(row), filePath: lib.filePath, confidence: row.libraryConfidence, matchedLibraryTrack: lib,
+      ...(row.linked ? { linked: true } : {}),
+    };
   });
 
   const uncertainMatches: OwnershipUncertainMatch[] = buckets.probable
@@ -158,4 +164,105 @@ export function csvRecordsToTrackRecords(records: Array<Record<string, string>>)
  *  on case and on composed vs decomposed accents. */
 export function collectionPathKey(p: string): string {
   return path.normalize(p).normalize('NFC').toLowerCase();
+}
+
+// ---------- The "I have it" picker ----------
+//
+// Find & buy flags a track to buy when the name matching can't find it in the
+// library: a different spelling, a missing "feat.", a file tagged badly. The
+// picker searches the same collection the check reads, and the track Ben picks
+// is linked to the playlist track (library_links), so every later check counts
+// it as owned.
+
+/** A collection track as read_library.py reports it. */
+export type CollectionTrack = {
+  artist?: string;
+  title?: string;
+  album?: string;
+  file_path?: string;
+  in_rekordbox?: boolean;
+  rb_id?: string | null;
+  lossless?: boolean | null;
+  container?: string | null;
+};
+
+/** File type for display, from the extension (the container when there's none). */
+export function trackFormat(filePath: string, container?: string | null): string {
+  const ext = path.extname(filePath || '').slice(1).toUpperCase();
+  if (ext === 'AIF') return 'AIFF';
+  return ext || (container || '').toUpperCase();
+}
+
+export function toPickTrack(t: CollectionTrack, confidence?: number): LibraryPickTrack {
+  const filePath = t.file_path || '';
+  return {
+    artist: t.artist || '',
+    title: t.title || '',
+    album: t.album || '',
+    filePath,
+    inRekordbox: !!t.in_rekordbox,
+    format: trackFormat(filePath, t.container),
+    lossless: t.lossless ?? null,
+    ...(confidence !== undefined ? { confidence } : {}),
+  };
+}
+
+/** The collection with each track's search text worked out once. */
+export type PickIndex = { tracks: CollectionTrack[]; texts: string[]; rekordboxCount: number };
+
+export function buildPickIndex(tracks: CollectionTrack[]): PickIndex {
+  return {
+    tracks,
+    texts: tracks.map(t => normalizeBasic(`${t.artist ?? ''} ${t.title ?? ''} ${t.album ?? ''} ${path.basename(t.file_path ?? '')}`)),
+    rekordboxCount: tracks.filter(t => t.in_rekordbox).length,
+  };
+}
+
+/**
+ * Search the collection: every word of the query has to appear in the artist,
+ * title, album or file name. The artist + title holding the whole query comes
+ * first (an exact artist, title or "artist title" first of all), then tracks
+ * in Rekordbox, then A to Z. `total` counts every match; `results` holds the
+ * first `limit`.
+ */
+export function searchPickIndex(
+  index: PickIndex,
+  query: string,
+  opts: { limit?: number; rekordboxOnly?: boolean } = {},
+): { results: CollectionTrack[]; total: number } {
+  const q = normalizeBasic(query || '');
+  const words = q.split(' ').filter(Boolean);
+  if (words.length === 0) return { results: [], total: 0 };
+
+  const hits: Array<{ t: CollectionTrack; score: number }> = [];
+  index.tracks.forEach((t, i) => {
+    if (opts.rekordboxOnly && !t.in_rekordbox) return;
+    if (!words.every(w => index.texts[i].includes(w))) return;
+    const title = normalizeBasic(t.title ?? '');
+    const artist = normalizeBasic(t.artist ?? '');
+    const artistTitle = `${artist} ${title}`.trim();
+    let score = 0;
+    if (title === q || artist === q || artistTitle === q) score += 4;
+    if (artistTitle.includes(q)) score += 2;
+    if (words.every(w => artistTitle.includes(w))) score += 1;
+    if (t.in_rekordbox) score += 0.5;
+    hits.push({ t, score });
+  });
+  hits.sort((a, b) =>
+    b.score - a.score
+    || (a.t.artist ?? '').localeCompare(b.t.artist ?? '', undefined, { sensitivity: 'base' })
+    || (a.t.title ?? '').localeCompare(b.t.title ?? '', undefined, { sensitivity: 'base' }));
+  return { results: hits.slice(0, opts.limit ?? 100).map(h => h.t), total: hits.length };
+}
+
+/** The collection track at this path, or undefined (Rekordbox's copy first). */
+export function findCollectionTrack(tracks: CollectionTrack[], filePath: string): CollectionTrack | undefined {
+  const want = collectionPathKey(filePath);
+  let found: CollectionTrack | undefined;
+  for (const t of tracks) {
+    if (!t.file_path || collectionPathKey(t.file_path) !== want) continue;
+    if (t.in_rekordbox) return t;
+    found ??= t;
+  }
+  return found;
 }

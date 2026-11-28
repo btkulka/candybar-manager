@@ -2184,6 +2184,22 @@
             </div>
             <div class="setting-row">
               <div class="setting-info">
+                <label for="setting-gate-birth-date">Your birthday and gender for download gates<span class="help-tip" tabindex="0" role="img" aria-label="Help" data-tooltip="A few download pages and fan sign-ups ask for a date of birth (often as an age check) or a gender. They're only typed into pages that ask."></span></label>
+                <p class="setting-desc">Optional. Leave either empty and pages that insist on it are left for you.</p>
+              </div>
+              <div class="setting-name-pair">
+                <input type="date" id="setting-gate-birth-date" autocomplete="bday" aria-label="Date of birth" />
+                <select id="setting-gate-gender" autocomplete="sex" aria-label="Gender">
+                  <option value="">Gender (not set)</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Non-binary">Non-binary</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
                 <label for="setting-gate-comment">Comment for download gates<span class="help-tip" tabindex="0" role="img" aria-label="Help" data-tooltip="Some free-download pages want a comment on the track before they hand over the file, and post it to SoundCloud for you. This is what they get, word for word."></span></label>
                 <p class="setting-desc">Used by every free download that asks for a comment. Leave it empty to skip gates that insist on one.</p>
               </div>

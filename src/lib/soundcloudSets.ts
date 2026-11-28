@@ -15,7 +15,7 @@
 import type { TrackRecord } from './musicLibraryCheck';
 import type { SetFreeDownload } from '../types';
 import { normalizeBasic } from './stringUtils';
-import { loadSoundCloudModule, withSoundCloudSession, type SetRow, type SetSource } from './soundcloudSession';
+import { loadSoundCloudModule, loadDownloadLedger, withSoundCloudSession, type SetRow, type SetSource } from './soundcloudSession';
 
 /** A set track that the set itself gives away: what to show, and the row
  *  bin/source-soundcloud-likes.mjs --tracks fetches it from. */
@@ -29,7 +29,82 @@ export type SoundCloudSet = {
   tracks: TrackRecord[];
   /** By track key: the tracks with SoundCloud's download button or a free gate. */
   freeByKey: Map<string, SetFreeTrack>;
+  /** Likes only: how many were left out, and why. */
+  leftOut?: { alreadyFetched: number; ownUploads: number };
 };
+
+/** The signed-in account's likes: soundcloud.com/you/likes, the address
+ *  SoundCloud itself uses, so pasting it from the browser works. */
+export const SOUNDCLOUD_LIKES_URL = 'https://soundcloud.com/you/likes';
+const LIKES_LINK = /^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\/you\/likes\/?(\?.*)?$/i;
+
+export function isSoundCloudLikesLink(url: string): boolean {
+  return LIKES_LINK.test((url || '').trim());
+}
+
+const keyOf = (t: SetRow) => normalizeBasic(`${t.artist} - ${t.title}`);
+
+function toSet(name: string, owner: string, imageUrl: string | null, trackCount: number, tracks: SetRow[]): SoundCloudSet {
+  const freeByKey = new Map<string, SetFreeTrack>();
+  for (const t of tracks) {
+    const free = setFreeDownload(t);
+    // A track listed twice keeps its first free copy.
+    if (free && !freeByKey.has(keyOf(t))) freeByKey.set(keyOf(t), { free, fetchRow: t });
+  }
+  return {
+    name,
+    owner,
+    imageUrl,
+    trackCount,
+    tracks: tracks.map(t => ({
+      key: keyOf(t),
+      artist: t.artist || 'Unknown Artist',
+      title: t.title || 'Unknown Title',
+      duration: t.duration ?? undefined,
+    })),
+    freeByKey,
+  };
+}
+
+/** Which liked tracks go on to be checked. Left out: the account's own
+ *  uploads (never fetched, never followed or liked), and tracks an earlier
+ *  run already fetched, whether or not the file is still around: what Ben
+ *  deleted stays deleted. Exported for tests. */
+export function likesToCheck(
+  tracks: SetRow[],
+  isOwn: (row: SetRow) => boolean,
+  alreadyFetched: (scId: number) => boolean
+): { keep: SetRow[]; alreadyFetched: number; ownUploads: number } {
+  const keep: SetRow[] = [];
+  let fetched = 0, own = 0;
+  for (const t of tracks) {
+    if (isOwn(t)) own++;
+    else if (alreadyFetched(t.scId)) fetched++;
+    else keep.push(t);
+  }
+  return { keep, alreadyFetched: fetched, ownUploads: own };
+}
+
+/** Read the signed-in account's likes, newest first, through the saved
+ *  sign-in. `onSignIn` fires if that has to wait for the user to sign in. */
+export async function fetchSoundCloudLikes(
+  onProgress?: (loaded: number, total: number) => void,
+  onSignIn?: () => void
+): Promise<SoundCloudSet> {
+  const ledger = await loadDownloadLedger();
+  const { source, tracks, meId, isOwnTrack } = await withSoundCloudSession(
+    async (page, sess, sc) => ({
+      ...(await sc.fetchLikesViaSession(page, sess, { onProgress: (n, total) => onProgress?.(n, total ?? n) })),
+      meId: sess.meId,
+      isOwnTrack: sc.isOwnTrack,
+    }),
+    { onWaiting: onSignIn }
+  );
+  const picked = likesToCheck(tracks, t => isOwnTrack(t, meId), id => ledger.get(id) != null);
+  const set = toSet(`${source.user}'s SoundCloud likes`, source.user, source.image, tracks.length, picked.keep);
+  set.leftOut = { alreadyFetched: picked.alreadyFetched, ownUploads: picked.ownUploads };
+  return set;
+}
 
 /** The free download a set row offers, or null. Exported for tests. */
 export function setFreeDownload(row: SetRow): SetFreeDownload | null {
@@ -55,6 +130,7 @@ export async function fetchSoundCloudSet(
   onProgress?: (loaded: number, total: number) => void,
   onSignIn?: () => void
 ): Promise<SoundCloudSet> {
+  if (isSoundCloudLikesLink(setUrl)) return fetchSoundCloudLikes(onProgress, onSignIn);
   const { fetchSetPublic } = await loadSoundCloudModule();
   // A pasted "soundcloud.com/…" without the scheme is still a set link.
   const url = /^https?:\/\//i.test(setUrl.trim()) ? setUrl.trim() : `https://${setUrl.trim()}`;
@@ -76,24 +152,5 @@ export async function fetchSoundCloudSet(
   }
 
   const { source, tracks } = result;
-  const keyOf = (t: SetRow) => normalizeBasic(`${t.artist} - ${t.title}`);
-  const freeByKey = new Map<string, SetFreeTrack>();
-  for (const t of tracks) {
-    const free = setFreeDownload(t);
-    // A track listed twice keeps its first free copy.
-    if (free && !freeByKey.has(keyOf(t))) freeByKey.set(keyOf(t), { free, fetchRow: t });
-  }
-  return {
-    name: source.set,
-    owner: source.user ?? '',
-    imageUrl: source.image,
-    trackCount: source.trackCount,
-    tracks: tracks.map(t => ({
-      key: keyOf(t),
-      artist: t.artist || 'Unknown Artist',
-      title: t.title || 'Unknown Title',
-      duration: t.duration ?? undefined,
-    })),
-    freeByKey,
-  };
+  return toSet(source.set, source.user ?? '', source.image, source.trackCount, tracks);
 }

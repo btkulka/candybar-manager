@@ -39,9 +39,10 @@ describe('summarize', () => {
     const out = summarize({
       gateEmail: 'her@example.com', gateFirstName: 'Sam', gateLastName: 'Rivera', gateAddressLine1: '1 Main St', gateCity: 'Austin',
       gateRegion: 'TX', gatePostcode: '78701', gateCountry: 'United States', gateComment: 'dis shit nasty',
+      gatePhone: '512-555-0100', gateBirthDate: '1994-03-07', gateGender: 'Female',
       qobuzAccounts: [{ id: 'a1', email: 'her@example.com', label: 'Primary' }],
     }) as any;
-    for (const k of ['gateEmail', 'gateFirstName', 'gateLastName', 'gateAddressLine1', 'gateCity', 'gateRegion', 'gatePostcode', 'gateCountry']) {
+    for (const k of ['gateEmail', 'gateFirstName', 'gateLastName', 'gateAddressLine1', 'gateCity', 'gateRegion', 'gatePostcode', 'gateCountry', 'gatePhone', 'gateBirthDate', 'gateGender']) {
       expect(out[k], k).toBe('[redacted]');
     }
     expect(out.qobuzAccounts[0]).toEqual({ id: 'a1', email: '[redacted]', label: 'Primary' });

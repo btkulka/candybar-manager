@@ -34,6 +34,7 @@ export type SetRow = {
   /** The title as uploaded ("Artist - Title [FREE DL]"). */
   scTitle?: string;
   uploader?: string;
+  uploaderId?: number | null;
   /** Where its free file is, per lib/sourcing/soundcloud.mjs classifyFreeDownload. */
   free?: { kind: 'native' | 'gate' | 'none'; gate: { host: string | null; url: string } | null; reason: string };
 };
@@ -57,7 +58,20 @@ export type SoundCloudModule = {
   readSessionStatus: () => SoundCloudSignIn | null;
   fetchSetPublic: (setUrl: string, opts?: SetOpts) => Promise<{ source: SetSource; tracks: SetRow[] }>;
   fetchSetViaSession: (page: Page, sess: SoundCloudSession, setUrl: string, opts?: SetOpts) => Promise<{ source: SetSource; tracks: SetRow[] }>;
+  fetchLikesViaSession: (page: Page, sess: SoundCloudSession, opts?: { limit?: number; onProgress?: (loaded: number, total: number | null) => void }) => Promise<{ source: LikesSource; tracks: SetRow[] }>;
+  isOwnTrack: (row: SetRow, meId: string | null) => boolean;
 };
+
+export type LikesSource = { user: string; userId: string | null; url: string; likesCount: number | null; fetchedCount: number; image: string | null };
+
+/** The ledger of SoundCloud tracks already fetched (lib/sourcing/downloads.mjs).
+ *  It outlives the files: a track Ben fetched and deleted stays deleted. */
+type DownloadsModule = { DownloadLedger: new () => { get: (scId: number) => unknown | null } };
+
+export async function loadDownloadLedger(): Promise<{ get: (scId: number) => unknown | null }> {
+  const m = await import(pathToFileURL(path.join(app.getAppPath(), 'lib', 'sourcing', 'downloads.mjs')).href) as DownloadsModule;
+  return new m.DownloadLedger();
+}
 
 let mod: Promise<SoundCloudModule> | null = null;
 

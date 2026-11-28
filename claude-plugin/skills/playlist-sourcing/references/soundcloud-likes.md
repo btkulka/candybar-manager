@@ -39,6 +39,16 @@ The MCP tool `source_soundcloud_likes` takes the same options in camelCase (`set
 
 **First real signed-in run** (see "What is proven" below): `--limit 10 --list-only`, read the classification, then `--limit 5` headed with Chrome visible, then the full run.
 
+## In Track Lab: Find & buy
+
+Find & buy takes likes too: the **My SoundCloud likes** button under the link field (or pasting `https://soundcloud.com/you/likes`, or `find_sources` with that as `soundcloudSetUrl`). It reads the signed-in account's likes, leaves out the account's own uploads and everything already in the download ledger, checks the rest against Rekordbox, and lists the free ones under "Free on SoundCloud" with store matches for the rest. Same engine, so the two agree on what is owned.
+
+## Ownership: what the matcher can and can't see
+
+Free downloads are tagged the uploader's way: the remixer as artist with "Artist - Title (X Remix)" as the title, a blank artist, or the original artist only in the filename. Since 2026-11-27 the matcher treats the same set of words (artist + title, version included) in a library track's tags or filename as the same record, and prefers the copy in Rekordbox over a same-named file on disk. Before that, 4 of 35 queued likes were already in Rekordbox.
+
+Still invisible to it: a library track tagged as something else entirely ("Jump Around [LZN Remix]" was the Kacper Nowicki Hardgroove Edit). Before fetching, compare each queued row's duration with `library_tracks.duration` in candybar.db (within about a second, plus any shared word) and read the hits; link real ones with `library_links` so they stay owned. Also check the acquisition history for a gate that already proved MP3-only, and drop those rather than spend a follow on them.
+
 ## What it needs
 
 - **Reading your own likes, every native download, and every account action** need the signed-in session: `/tracks/<id>/download` answers 401 without the OAuth header (verified 2026-09-23). The profile lives at `~/.cache/candybar-manager/playwright-profiles/soundcloud`. If it is signed out, the run opens the window and waits up to `--login-timeout` for the sign-in, then carries on; `store_login` with `store: soundcloud` does the same on its own.

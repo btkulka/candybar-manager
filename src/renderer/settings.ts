@@ -163,6 +163,7 @@ const ADDRESS_FIELDS = [
   ['gateAddressLine1', 'setting-gate-addr-line1'], ['gateCity', 'setting-gate-addr-city'], ['gateRegion', 'setting-gate-addr-region'],
   ['gatePostcode', 'setting-gate-addr-postcode'], ['gateCountry', 'setting-gate-addr-country'],
   ['gatePhone', 'setting-gate-phone'],
+  ['gateBirthDate', 'setting-gate-birth-date'], ['gateGender', 'setting-gate-gender'],
 ] as const;
 
 export async function setStoreCredentials(config: {
@@ -180,6 +181,8 @@ export async function setStoreCredentials(config: {
   gatePostcode?: string;
   gateCountry?: string;
   gatePhone?: string;
+  gateBirthDate?: string;
+  gateGender?: string;
 }): Promise<void> {
   if (config.gateEmail !== undefined) setValue('setting-gate-email', config.gateEmail);
   if (config.gateComment !== undefined) setValue('setting-gate-comment', config.gateComment);

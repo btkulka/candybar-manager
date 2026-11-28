@@ -2,7 +2,7 @@ import type { QobuzCartMatch } from '../lib/qobuzCart';
 import { cartUrl } from '../lib/storeUrls';
 import type {
   CsvPreview, StoreMatch, LibraryMatchedRow, LibraryProbableRow, SourcePlaylistInfo,
-  SavedSource, SavedSourceCounts, SavedSourceInput, SavedSourceKind, SourcingFinderSummary,
+  SavedSource, SavedSourceCounts, SavedSourceInput, SavedSourceKind, SourcingFinderSummary, LibraryPickTrack,
 } from '../types';
 import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, formatPriceTotal, isReleaseMatch, requestOpenSettings } from './shared';
 import { gateEmailFieldHtml, fillGateEmailField, commitGateEmail } from './gateEmail';
@@ -22,6 +22,7 @@ import { isStoreCheckoutStep } from '../lib/mainGuards';
 import { exportM3u8, exportRekordbox, exportCsv } from './libraryExport';
 import { isArtistHeader, isTitleHeader } from '../lib/csvHeaders';
 import { attachSourcingReview, claudeVerdictHtml, startSourcingReview, SPINNER_SVG } from './claudeReview';
+import { openLibraryPicker } from './libraryPicker';
 
 // Find and buy tracks: a Spotify playlist, SoundCloud set or spreadsheet is
 // checked against the Rekordbox collection, the rest is searched on Qobuz and
@@ -203,6 +204,7 @@ const INFO_SVG = '<svg class="callout-icon" viewBox="0 0 24 24" fill="none" stro
 const ERROR_SVG = '<svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 const PENCIL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
 const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 const REFRESH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
 
 const KIND_LABEL: Record<SourceType, string> = { spotify: 'Spotify', soundcloud: 'SoundCloud', csv: 'Spreadsheet' };
@@ -459,6 +461,9 @@ const SPOTIFY_PLAYLIST = /open\.spotify\.com\/(?:intl-[a-z]+\/)?playlist\/[a-zA-
  *  /s-TOKEN segment) or an on.soundcloud.com share link, which the main
  *  process expands. */
 const SOUNDCLOUD_SET = /^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\/[^/?#\s]+\/sets\/[^/?#\s]+|^(https?:\/\/)?on\.soundcloud\.com\/[A-Za-z0-9]+/i;
+/** The signed-in account's likes, at the address SoundCloud itself uses. */
+const SOUNDCLOUD_LIKES = /^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\/you\/likes\/?(\?.*)?$/i;
+const SOUNDCLOUD_LIKES_URL = 'https://soundcloud.com/you/likes';
 
 /** A Spotify link, URI or bare playlist ID, which the field reads as a link. */
 const SPOTIFY_LINKISH = /open\.spotify\.com|spotify\.link|^spotify:|^[a-zA-Z0-9]{22}$/i;
@@ -526,8 +531,11 @@ function validateLink(raw: string) {
     sourceType = 'soundcloud';
     icon = 'soundcloud';
     soundcloudSetUrl = v;
-    soundcloudUrlValid = SOUNDCLOUD_SET.test(v);
-    setFieldHelp(linkStatus, soundcloudUrlValid
+    const likes = SOUNDCLOUD_LIKES.test(v);
+    soundcloudUrlValid = likes || SOUNDCLOUD_SET.test(v);
+    setFieldHelp(linkStatus, likes
+      ? 'Your SoundCloud likes. Ready to check. A Chrome window opens to read them.'
+      : soundcloudUrlValid
       ? 'SoundCloud set. Ready to check.'
       : "That's a SoundCloud link, but not to a set. A set link has /sets/ in it, like soundcloud.com/artist/sets/name.",
     soundcloudUrlValid ? 'ok' : 'error');
@@ -974,7 +982,7 @@ function maybeRows(into: HTMLElement, list: QobuzCartMatch[]) {
   );
   const intro = document.createElement('p');
   intro.className = 'buy-quiet-intro';
-  intro.textContent = "Something close is already in your library, like another mix of the same track. If it isn't the one you want, choose Buy anyway to move it up to To buy.";
+  intro.textContent = "Something close is already in your library, like another mix of the same track. If it's the one, choose I have it. If it isn't, choose Buy anyway to move it up to To buy.";
   into.appendChild(intro);
   const ul = document.createElement('div');
   ul.className = 'buy-list';
@@ -998,8 +1006,12 @@ function maybeRows(into: HTMLElement, list: QobuzCartMatch[]) {
         <span class="buy-price">${escapeHtml(price || '—')}</span>
         <span class="buy-store">${m.source ? STORE_LABEL[m.source] : ''}</span>
       </span>
-      <button type="button" class="btn-secondary btn-sm buy-anyway" data-tooltip="Not the same track after all? Move it to To buy so you can add it to a cart.">Buy anyway</button>`;
+      <span class="buy-row-acts">
+        <button type="button" class="btn-secondary btn-sm buy-have" data-tooltip="${escapeHtml(HAVE_IT_TIP)}">I have it</button>
+        <button type="button" class="btn-ghost btn-sm buy-anyway" data-tooltip="Not the same track after all? Move it to To buy so you can add it to a cart.">Buy anyway</button>
+      </span>`;
     row.querySelector('.buy-anyway')?.addEventListener('click', () => treatProbableAsMissing(m.trackInput.key));
+    row.querySelector('.buy-have')?.addEventListener('click', () => void linkToLibrary(m, p?.suspectedFilePath || m.libraryMatchPath));
     ul.appendChild(row);
   }
   into.appendChild(ul);
@@ -1022,12 +1034,18 @@ function ownedRows(into: HTMLElement, rows: LibraryMatchedRow[]) {
   for (const r of rows.slice(0, 200)) {
     const row = document.createElement('div');
     row.className = 'buy-row buy-row--info';
+    const listedAs = r.linked && r.sourceTitle !== undefined && (
+      `${r.sourceArtist ?? ''} - ${r.sourceTitle}`.trim().toLowerCase() !== `${r.artist} - ${r.title}`.trim().toLowerCase())
+      ? ` · in the playlist as <b>${escapeHtml(r.sourceArtist ?? '')} — ${escapeHtml(r.sourceTitle ?? '')}</b>` : '';
     row.innerHTML = `
       <span class="buy-trk">
         <span class="buy-t">${escapeHtml(r.title)}</span>
         <span class="buy-a">${escapeHtml(r.artist)}</span>
+        ${r.linked ? `<span class="buy-sub"><span class="buy-linked">${LINK_SVG}Linked by you</span>${listedAs}</span>` : ''}
       </span>
-      <span class="buy-file" tabindex="0" data-tooltip="${escapeHtml(r.filePath)}">${escapeHtml(fileNameOf(r.filePath))}</span>`;
+      <span class="buy-file" tabindex="0" data-tooltip="${escapeHtml(r.filePath)}">${escapeHtml(fileNameOf(r.filePath))}</span>
+      ${r.linked ? `<button type="button" class="btn-ghost btn-sm buy-unlink" data-tooltip="Not the right track? Unlink it, and Track Lab goes back to matching it by name.">Unlink</button>` : ''}`;
+    row.querySelector('.buy-unlink')?.addEventListener('click', () => void unlinkRow(r));
     ul.appendChild(row);
   }
   into.appendChild(ul);
@@ -1037,9 +1055,11 @@ function ownedRows(into: HTMLElement, rows: LibraryMatchedRow[]) {
     more.textContent = `And ${plural(rows.length - 200, 'more track')}. Search to find one.`;
     into.appendChild(more);
   }
-  // Export the same (filtered) rows the user is looking at, not the full set.
-  head.querySelector('#src-export-m3u8')?.addEventListener('click', () => void exportM3u8(rows));
-  head.querySelector('#src-export-rbxml')?.addEventListener('click', () => void exportRekordbox(rows));
+  // Export the same (filtered) rows the user is looking at, not the full set,
+  // without the store match a linked row keeps for its Undo.
+  const plain = rows.map(({ restore: _undo, ...r }) => r);
+  head.querySelector('#src-export-m3u8')?.addEventListener('click', () => void exportM3u8(plain));
+  head.querySelector('#src-export-rbxml')?.addEventListener('click', () => void exportRekordbox(plain));
   head.querySelector('#src-export-owned-csv')?.addEventListener('click', () => void exportCsv(
     rows.map(r => ({ artist: r.artist, title: r.title, album: r.album, genre: r.genre })),
     'library-matched'
@@ -1080,6 +1100,99 @@ function treatProbableAsMissing(inputKey: string) {
   renderResults();
   updateBuyBar();
   showToast('info', 'Moved to To buy', 'Tick it there to add it to a cart.');
+}
+
+// ---------- "I have it" ----------
+// A track the name matching missed (a different spelling, a missing "feat.",
+// a badly tagged file) can be linked to the library track it is. The link is
+// kept in candybar.db, so every later check counts the track as owned; here
+// the row moves to "Already in your library" straight away.
+
+const HAVE_IT_TIP = "Already have it? Find it in your library, and Track Lab won't offer it to you again.";
+
+/** The link button on a tickable row (To buy, Free on SoundCloud). */
+function linkButtonHtml(m: QobuzCartMatch): string {
+  return `<button type="button" class="btn-icon buy-row-link" aria-label="I have ${escapeHtml(m.trackInput.title)}: find it in your library" data-tooltip="${escapeHtml(HAVE_IT_TIP)}">${LINK_SVG}</button>`;
+}
+
+const probableKey = (r: LibraryProbableRow) => `${r.artist.toLowerCase()} - ${r.title.toLowerCase()}`;
+const storeIdOf = (m: QobuzCartMatch) => (m.source === 'qobuz' ? m.qobuzTrack?.id : m.source === 'beatport' ? m.beatportTrack?.id : undefined);
+const storeSetOf = (m: QobuzCartMatch) => (m.source === 'qobuz' ? selectedQobuzIds : selectedBeatportIds);
+
+/** Open the picker for a row's track; link it and move the row if one is picked. */
+async function linkToLibrary(m: QobuzCartMatch, suggestedPath?: string): Promise<void> {
+  const picked = await openLibraryPicker({ artist: m.trackInput.artist, title: m.trackInput.title, suggestedPath });
+  if (picked) applyLink(m, picked.track);
+}
+
+/** Move a linked track to "Already in your library", remembering where it was. */
+function applyLink(m: QobuzCartMatch, track: LibraryPickTrack) {
+  const key = m.trackInput.key;
+  const storeId = storeIdOf(m);
+  const ticked = inFreeGroup(m) ? selectedFree.has(key) : !!storeId && storeSetOf(m).has(storeId);
+  const probable = libraryProbable.find(r => probableKey(r) === key);
+  const at = matches.findIndex(x => x.trackInput.key === key);
+
+  matches = matches.filter(x => x.trackInput.key !== key);
+  libraryProbable = libraryProbable.filter(r => probableKey(r) !== key);
+  selectedFree.delete(key);
+  // Another row can share the store track; only untick it when none does.
+  if (storeId && !matches.some(x => x.source === m.source && storeIdOf(x) === storeId)) storeSetOf(m).delete(storeId);
+
+  const row: LibraryMatchedRow = {
+    artist: track.artist || m.trackInput.artist,
+    title: track.title || m.trackInput.title,
+    album: track.album || undefined,
+    filePath: track.filePath,
+    linked: true,
+    sourceArtist: m.trackInput.artist,
+    sourceTitle: m.trackInput.title,
+    restore: { match: m, probable, ticked, at: at < 0 ? undefined : at },
+  };
+  libraryMatched = [row, ...libraryMatched];
+  refreshAfterLinkChange();
+  showToast('success', 'Linked to your library',
+    `${m.trackInput.title} counts as yours now, in this playlist and every other one.`, 8000,
+    { label: 'Undo', onClick: () => void unlinkRow(row) });
+}
+
+/** Undo a link: forget it, and put the row back where it was when it was
+ *  linked on screen. A row linked before this check has no store match to go
+ *  back to, so it waits for the next check. */
+async function unlinkRow(row: LibraryMatchedRow): Promise<void> {
+  if (!libraryMatched.includes(row)) return; // already undone
+  const res = await window.candybar.libraryLinksUnlink({ artist: row.sourceArtist ?? row.artist, title: row.sourceTitle ?? row.title })
+    .catch((err: unknown) => ({ success: false, error: getErrorMessage(err) }));
+  if (!res.success) {
+    showToast('error', "Couldn't unlink it", 'error' in res ? res.error : undefined);
+    return;
+  }
+  libraryMatched = libraryMatched.filter(r => r !== row);
+  const back = row.restore;
+  if (back) {
+    const key = back.match.trackInput.key;
+    if (!matches.some(x => x.trackInput.key === key)) {
+      matches = [...matches];
+      matches.splice(Math.min(back.at ?? matches.length, matches.length), 0, back.match);
+    }
+    if (back.probable && !libraryProbable.some(r => probableKey(r) === key)) libraryProbable = [...libraryProbable, back.probable];
+    if (back.ticked) {
+      const storeId = storeIdOf(back.match);
+      if (freeFetchable(back.match)) selectedFree.add(key);
+      else if (storeId) storeSetOf(back.match).add(storeId);
+    }
+  }
+  refreshAfterLinkChange();
+  showToast('info', 'Unlinked', back
+    ? "It's back where it was."
+    : "It'll be looked for on Qobuz and Beatport the next time you check this playlist.");
+}
+
+function refreshAfterLinkChange() {
+  updateSummary();
+  renderResults();
+  updateBuyBar();
+  saveSourcesState();
 }
 
 /** Whether a match needs a look before buying (shown on the row itself). */
@@ -1132,7 +1245,7 @@ function buildTrackRow(match: QobuzCartMatch): HTMLElement {
   const open = openRows.has(rowKey);
 
   const el = document.createElement('div');
-  el.className = 'buy-row buy-row--pick';
+  el.className = 'buy-row buy-row--pick buy-row--linkable';
   el.classList.toggle('sel', set.has(track.id));
   el.classList.toggle('is-open', open);
 
@@ -1158,6 +1271,7 @@ function buildTrackRow(match: QobuzCartMatch): HTMLElement {
       ${flag ? `<span class="buy-pill">${flag}</span>` : ''}
       <span class="buy-price">${escapeHtml(track.price || '—')}</span>
     </div>
+    ${linkButtonHtml(match)}
     <button type="button" class="btn-icon buy-row-expand" aria-expanded="${open}" aria-controls="${detailsId}" aria-label="Details for ${escapeHtml(track.name)}" data-tooltip="Where it's from and how sure the match is">${CHEVRON_SVG}</button>
     <div class="buy-row-more" id="${detailsId}" ${open ? '' : 'hidden'}>
       <div class="buy-row-facts">
@@ -1197,6 +1311,7 @@ function buildTrackRow(match: QobuzCartMatch): HTMLElement {
   el.querySelector('.buy-row-open')?.addEventListener('click', () => {
     if (track.url) void window.candybar.storePanelOpen(store, track.url);
   });
+  el.querySelector('.buy-row-link')?.addEventListener('click', () => void linkToLibrary(match));
   return el;
 }
 
@@ -1215,9 +1330,13 @@ function buildNotFoundRow(match: QobuzCartMatch): HTMLElement {
       <span class="buy-sub">${escapeHtml(notForSaleReason(match))}</span>
       ${rejected ? `<span class="buy-sub">The plain search's pick was <b>${escapeHtml(rejected.artists.join(', '))} — ${escapeHtml(rejected.name)}</b> on ${STORE_LABEL[match.source!]}.</span>` : ''}
     </span>
-    ${rejected
-      ? `<button type="button" class="btn-secondary btn-sm buy-anyway" data-tooltip="Claude thinks it's a different record. If you know it's the one, move it to To buy.">Use it anyway</button>`
-      : notForSalePillHtml(match)}`;
+    <span class="buy-row-acts">
+      ${rejected
+        ? `<button type="button" class="btn-secondary btn-sm buy-anyway" data-tooltip="Claude thinks it's a different record. If you know it's the one, move it to To buy.">Use it anyway</button>`
+        : notForSalePillHtml(match)}
+      <button type="button" class="btn-ghost btn-sm buy-have" data-tooltip="${escapeHtml(HAVE_IT_TIP)}">I have it</button>
+    </span>`;
+  el.querySelector('.buy-have')?.addEventListener('click', () => void linkToLibrary(match));
   el.querySelector('.buy-anyway')?.addEventListener('click', () => {
     match.status = 'matched';
     match.finder = { by: 'search' };
@@ -1249,7 +1368,7 @@ function buildFreeRow(m: QobuzCartMatch): HTMLElement {
   const rowKey = `free:${key}`;
   const open = openRows.has(rowKey);
   const el = document.createElement('div');
-  el.className = 'buy-row buy-row--pick';
+  el.className = 'buy-row buy-row--pick buy-row--linkable';
   el.classList.toggle('sel', ticked);
   el.classList.toggle('is-open', open);
   el.classList.toggle('buy-row--static', !freeFetchable(m));
@@ -1271,6 +1390,7 @@ function buildFreeRow(m: QobuzCartMatch): HTMLElement {
       ${landed ? '<span class="buy-pill"><span class="status-pill status-pill--ok">Downloaded</span></span>' : ''}
       <span class="buy-price buy-price--free">Free</span>
     </div>
+    ${linkButtonHtml(m)}
     <button type="button" class="btn-icon buy-row-expand" aria-expanded="${open}" aria-controls="${detailsId}" aria-label="Details for ${escapeHtml(m.trackInput.title)}" data-tooltip="Where the free copy is, and what happens if it doesn't work out">${CHEVRON_SVG}</button>
     <div class="buy-row-more" id="${detailsId}" ${open ? '' : 'hidden'}>
       <p>On SoundCloud as <b>${escapeHtml(f.listedAs)}</b>${f.uploader ? `, uploaded by ${escapeHtml(f.uploader)}` : ''}.${f.kind === 'gate'
@@ -1307,6 +1427,7 @@ function buildFreeRow(m: QobuzCartMatch): HTMLElement {
     if (nowOpen) openRows.add(rowKey); else openRows.delete(rowKey);
   });
   el.querySelector('.buy-row-open')?.addEventListener('click', () => void window.candybar.openExternal(f.url));
+  el.querySelector('.buy-row-link')?.addEventListener('click', () => void linkToLibrary(m));
   return el;
 }
 
@@ -1533,7 +1654,7 @@ function renderResults() {
   // ---- The quieter groups ----
   const maybe = segmentMatches('maybe');
   const q = searchQuery.toLowerCase();
-  const owned = libraryMatched.filter(r => !q || `${r.artist} ${r.title}`.toLowerCase().includes(q));
+  const owned = libraryMatched.filter(r => !q || `${r.artist} ${r.title} ${r.sourceArtist ?? ''} ${r.sourceTitle ?? ''}`.toLowerCase().includes(q));
   const notFound = segmentMatches('notfound');
   const quiet = document.createElement('div');
   quiet.className = 'buy-quiet-list';
@@ -1945,7 +2066,7 @@ async function runSearch(spec?: SourceSpec): Promise<boolean> {
   progressBar.style.width = '0%';
   progressMessage.textContent = source.kind === 'spotify'
     ? 'Getting the playlist from Spotify…'
-    : source.kind === 'soundcloud' ? 'Getting the set from SoundCloud…' : 'Reading the spreadsheet…';
+    : source.kind === 'soundcloud' ? (SOUNDCLOUD_LIKES.test(source.ref) ? 'Reading your SoundCloud likes…' : 'Getting the set from SoundCloud…') : 'Reading the spreadsheet…';
   progressSub.textContent = 'Then Track Lab checks it against your library and looks for full-quality copies on Qobuz and Beatport.';
   progressCount.textContent = '';
   (progressSection as HTMLElement & { _resetStats?: () => void })._resetStats?.();
@@ -2334,6 +2455,7 @@ export function initSource() {
         linkIcon: 'source-link-icon',
         linkStatus: 'source-link-status',
         searchSlot: 'source-link-search',
+        likesBtn: 'source-soundcloud-likes',
         dropZone: 'source-csv-drop-zone',
         fileDisplay: 'source-csv-file-display',
         pathInput: 'source-csv',
@@ -2374,6 +2496,14 @@ export function initSource() {
   linkStatus = document.getElementById('source-link-status') as HTMLElement;
 
   validateLink('');
+
+  // The likes shortcut fills the field with SoundCloud's own likes address,
+  // so it runs, saves and re-checks like any other pasted link.
+  document.getElementById('source-soundcloud-likes')?.addEventListener('click', () => {
+    setLink(SOUNDCLOUD_LIKES_URL);
+    updateRunButton();
+    runSearchBtn.focus();
+  });
 
   // Words in the field search Spotify playlists; picking one puts its link in
   // the field, as if it had been pasted.

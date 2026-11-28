@@ -242,6 +242,8 @@ export type MatchedTrack = TrackRecord & {
   confidence: number;
   matchedLibraryTrack?: TrackRecord;
   topMatches?: MatchCandidate[];
+  /** Owned because Ben linked it to this library track ("I have it"). */
+  linked?: boolean;
 };
 
 // An uncertain match that needs user confirmation

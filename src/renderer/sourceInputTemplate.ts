@@ -18,6 +18,8 @@ export interface SourceInputIds {
   linkStatus: string;
   /** Where the Spotify search results open, under the field */
   searchSlot: string;
+  /** The "My SoundCloud likes" shortcut under the field; omit to leave it out */
+  likesBtn?: string;
   /** Spreadsheet drop zone, its file strip, hidden path input, clear button */
   dropZone: string;
   fileDisplay: string;
@@ -80,6 +82,7 @@ export function renderSourceInput(options: SourceInputOptions): string {
         </button>
       </div>
       <p class="field-help" id="${ids.linkStatus}" aria-live="polite"></p>
+      ${ids.likesBtn ? `<button type="button" class="btn-secondary btn-sm buy-likes-btn" id="${ids.likesBtn}" data-tooltip="Check the tracks you've liked on SoundCloud: which ones you don't have yet, and which are free to download. Opens a Chrome window to read them.">${SOURCE_KIND_ICONS.soundcloud}My SoundCloud likes</button>` : ''}
     </div>
 
     <div class="buy-drop" id="${ids.dropZone}">

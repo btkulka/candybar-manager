@@ -265,6 +265,14 @@ contextBridge.exposeInMainWorld('candybar', {
   getIgnoredTracks: (): Promise<Array<{ key: string; artist: string; title: string; ignored_at: string }>> =>
     ipcRenderer.invoke('get-ignored-tracks'),
 
+  // "I have it" on Find & buy: link a playlist track to the library track it is
+  libraryLinksSearch: (args: { query?: string; near?: { artist: string; title: string }; rekordboxOnly?: boolean; limit?: number }): Promise<import('./types').LibraryPickSearch> =>
+    ipcRenderer.invoke('library-links:search', args),
+  libraryLinksLink: (args: { artist: string; title: string; filePath: string }): Promise<{ success: boolean; link?: import('./types').LibraryLink; track?: import('./types').LibraryPickTrack; error?: string }> =>
+    ipcRenderer.invoke('library-links:link', args),
+  libraryLinksUnlink: (args: { artist: string; title: string }): Promise<{ success: boolean; removed?: boolean; error?: string }> =>
+    ipcRenderer.invoke('library-links:unlink', args),
+
   // Dismissed duplicates
   dismissDuplicate: (track1Artist: string, track1Title: string, track2Artist: string, track2Title: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke('dismiss-duplicate', { track1Artist, track1Title, track2Artist, track2Title }),

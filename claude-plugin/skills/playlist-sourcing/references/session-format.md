@@ -20,7 +20,7 @@ The four library buckets plus `missing` always add up to the input; `probable` r
 
 **Every row** carries the playlist fields: `artist, title, album, year, duration (s), image, spotifyUrl, key`. `key` is the normalized `"artist - title"` the engine dedupes and matches on; use it to name a row in a decisions file.
 
-**Library rows** (`owned`, `probable`, and copied onto search results): `libraryStatus` (`owned | probable | missing`), `libraryConfidence`, `libraryMatch { artist, title, filePath, inRekordbox, lossless, container }`, and for probable `reason` (`"uncertain match"` or `"file on disk, not in Rekordbox"`).
+**Library rows** (`owned`, `probable`, and copied onto search results): `libraryStatus` (`owned | probable | missing`), `libraryConfidence`, `libraryMatch { artist, title, filePath, inRekordbox, lossless, container }`, and for probable `reason` (`"uncertain match"` or `"file on disk, not in Rekordbox"`). An owned row with `linked: true` was linked to that library track by hand (candybar.db `library_links`, Find & buy's "I have it"); its confidence is 1 whatever the names say.
 
 **Search results** (`buy`, `flagged`, `notFound`):
 

@@ -40,7 +40,7 @@ type Saved = {
 
 const STATE_KEY = 'tracklab.mobile.v1';
 const SPOTIFY_PLAYLIST = /open\.spotify\.com\/(?:intl-[a-z]+\/)?playlist\/[a-zA-Z0-9]+|^spotify:playlist:[a-zA-Z0-9]+$/;
-const SOUNDCLOUD_SET = /^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\/[^/?#\s]+\/sets\/[^/?#\s]+|^(https?:\/\/)?on\.soundcloud\.com\/[A-Za-z0-9]+/i;
+const SOUNDCLOUD_SET = /^(https?:\/\/)?(www\.|m\.)?soundcloud\.com\/(?:[^/?#\s]+\/sets\/[^/?#\s]+|you\/likes\/?(\?.*)?$)|^(https?:\/\/)?on\.soundcloud\.com\/[A-Za-z0-9]+/i;
 const LINKISH = /^[a-z][a-z0-9+.-]*:\/\/|^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S|^spotify:/i;
 const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 const OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
@@ -208,7 +208,7 @@ function onInput() {
   }
   if (SPOTIFY_PLAYLIST.test(v) || SOUNDCLOUD_SET.test(v)) {
     results.hidden = true;
-    help.textContent = SOUNDCLOUD_SET.test(v) ? 'SoundCloud set. Ready to check.' : 'Spotify playlist. Ready to check.';
+    help.textContent = /soundcloud\.com\/you\/likes/i.test(v) ? 'Your SoundCloud likes. Ready to check.' : SOUNDCLOUD_SET.test(v) ? 'SoundCloud set. Ready to check.' : 'Spotify playlist. Ready to check.';
     help.classList.add('m-help--ok');
     runLink.hidden = false;
     return;

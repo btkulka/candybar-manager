@@ -62,7 +62,8 @@ import { cartUrl } from './lib/storeUrls';
 import { spotifyTracksToTrackRecords, CheckResult, ProgressUpdate, previewCsv, CsvPreview, type TrackRecord } from './lib/musicLibraryCheck';
 import {
   toOwnershipInput, bucketsToCheckResult, rekordboxReadError, csvRecordsToTrackRecords, collectionPathKey,
-  type OwnershipBuckets, type OwnershipStats, type OwnershipUncertainMatch,
+  buildPickIndex, searchPickIndex, toPickTrack, findCollectionTrack,
+  type OwnershipBuckets, type OwnershipStats, type OwnershipUncertainMatch, type CollectionTrack, type PickIndex,
 } from './lib/libraryOwnership';
 import {
   isStorePartition, isAllowedWebviewSrc, isAllowedGuestNavigation, isAllowedExternalUrl,
@@ -75,7 +76,7 @@ import {
 import { readConfig, writeConfig, AppConfig, DEFAULT_LIBRARY_ROOT, getDefaultArchivePath, getDefaultRestoreStageDir, setSecretsPath, getConfigWarnings, resolveRekordboxBackupDir } from './lib/config';
 import { searchSpotify, searchSpotifyItems, testSpotifyConnection, SpotifySearchResult, getSpotifyTracksByIds, type SpotifyItemSearchResult, type SpotifySearchType } from './lib/spotify';
 import { getPlaylistTracksAny, readSpotifySignIn, signInToSpotify } from './lib/spotifySignIn';
-import { fetchSoundCloudSet } from './lib/soundcloudSets';
+import { fetchSoundCloudSet, isSoundCloudLikesLink } from './lib/soundcloudSets';
 import { readSoundCloudSignIn, signInToSoundCloud } from './lib/soundcloudSession';
 import { startStoreBridge, type BridgeHandler, type BridgeMeta } from './lib/storeBridge';
 import { randomUUID } from 'crypto';
@@ -139,7 +140,7 @@ import { normalizeForComparison, stringSimilarity } from './lib/stringUtils';
 import { initJobQueue, getJobManager } from './lib/jobQueue';
 import { getClaudeStatus, openClaudeLogin } from './lib/claude/claudeCode';
 import { AUTOPOPULATE_CONCURRENCY, AUDIO_EXTENSIONS } from './lib/constants';
-import { initDatabase, closeDatabase, ignoreTrack, unignoreTrack, getIgnoredTracks, getIgnoredTrackKeys, dismissDuplicate, getDismissedDuplicateKeys, makeDuplicatePairKey, dismissHealthIssue, undismissHealthIssue, getDismissedIssues, markTrackAutopopulated, getAutopopulatedPaths, recordDeletedTrack, updateDownloadedTrackPath, getDatabase } from './lib/db';
+import { initDatabase, closeDatabase, ignoreTrack, unignoreTrack, getIgnoredTracks, getIgnoredTrackKeys, dismissDuplicate, getDismissedDuplicateKeys, makeDuplicatePairKey, dismissHealthIssue, undismissHealthIssue, getDismissedIssues, markTrackAutopopulated, getAutopopulatedPaths, recordDeletedTrack, updateDownloadedTrackPath, getDatabase, saveLibraryLink, removeLibraryLink, listLibraryLinks } from './lib/db';
 import { listSavedSources, saveSavedSource, renameSavedSource, removeSavedSource } from './lib/db';
 import { parseRekordboxXml, findMissingFiles, importRekordboxToLibrary, type MissingFile, type RekordboxImportSummary } from './lib/rekordbox';
 import { checkForUpdate, checkForRelease, oneClickBlocker, UPDATE_BRANCH, type ReleaseUpdate, type UpdateStatus } from './lib/updateCheck';
@@ -1732,6 +1733,7 @@ let profileSwitching = false;
 /** What the main process holds in memory for the current profile. */
 function forgetProfileState(): void {
   rekordboxPathCache = null;
+  pickLibraryCache = null;
   freeFetchRows = null;
   sourcingFreeRows = null;
 }
@@ -1833,15 +1835,26 @@ handleIpc('profiles:switch', async (_event, { id }: { id: string }) => switchPro
 // read_library.py — never by walking the library folder. Same engine as the
 // MCP check_library_for_tracks tool and the sourcing CLI, so all three agree.
 
-type SourcingLibraryTrack = { file_path?: string; in_rekordbox?: boolean };
-type SourcingLibrary = { index: { tracks: SourcingLibraryTrack[] }; ignored: Set<string>; stats: OwnershipStats };
+type SourcingLibrary = {
+  index: { tracks: CollectionTrack[] };
+  ignored: Set<string>;
+  /** Hand-made links (library_links), by playlist-track key. */
+  links: Map<string, unknown>;
+  stats: OwnershipStats;
+};
 type SourcingLibraryModule = {
   loadLibrary: (opts?: { candybarDbPath?: string | null; rekordbox?: boolean | null }) => Promise<SourcingLibrary>;
   bucketTracks: (
     wanted: unknown[],
-    lib: { index: unknown; ignored: Set<string> },
+    lib: { index: unknown; ignored: Set<string>; links?: Map<string, unknown> },
     onProgress?: (done: number, total: number, counts: { owned: number; probable: number; missing: number }) => void
   ) => OwnershipBuckets;
+  makeTrackKey: (artist: string, title: string) => string;
+  findLibraryMatches: (
+    want: { key: string; artist: string; title: string },
+    index: unknown,
+    count?: number
+  ) => Array<{ track: CollectionTrack; confidence: number }>;
 };
 
 let sourcingLibraryModule: Promise<SourcingLibraryModule> | null = null;
@@ -1895,7 +1908,8 @@ async function checkOwnership(tracks: TrackRecord[], onProgress?: (p: ProgressUp
   onProgress?.({ phase: 'scanning', current: 0, total: 0, message: 'Reading your Rekordbox collection…' });
   const mod = await sourcingLibrary();
   const lib = await loadOwnershipLibrary();
-  const buckets = mod.bucketTracks(toOwnershipInput(tracks), { index: lib.index, ignored: new Set() }, (done, total, c) => {
+  rememberPickLibrary(lib);
+  const buckets = mod.bucketTracks(toOwnershipInput(tracks), { index: lib.index, ignored: new Set(), links: lib.links }, (done, total, c) => {
     onProgress?.({ phase: 'matching', current: done, total, message: `Matching: ${c.owned} in Rekordbox, ${c.probable} to check, ${c.missing} missing` });
   });
   const result = bucketsToCheckResult(tracks, buckets, lib.index.tracks.length);
@@ -1905,6 +1919,121 @@ async function checkOwnership(tracks: TrackRecord[], onProgress?: (p: ProgressUp
   });
   return result;
 }
+
+// ---------- "I have it": linking a playlist track to a library track ----------
+//
+// The name matching misses tracks Ben has (a different spelling, a missing
+// "feat.", a badly tagged file) and Find & buy offers to sell them to him
+// again. The picker searches the collection the check reads; the track he
+// picks is linked to the playlist track in candybar.db (library_links), and
+// bucketTracks counts a linked track as owned in every later check, here, in
+// the MCP tools and in the sourcing CLI alike.
+
+/** The collection as the picker searches it: read once and kept for a while.
+ *  Every check reads the collection anyway and refreshes it. */
+let pickLibraryCache: { dir: string; at: number; value: Promise<{ lib: SourcingLibrary; index: PickIndex }> } | null = null;
+const PICK_LIBRARY_TTL_MS = 10 * 60_000;
+
+function rememberPickLibrary(lib: SourcingLibrary): void {
+  pickLibraryCache = { dir: dataDir(), at: Date.now(), value: Promise.resolve({ lib, index: buildPickIndex(lib.index.tracks) }) };
+}
+
+function pickLibrary(): Promise<{ lib: SourcingLibrary; index: PickIndex }> {
+  const dir = dataDir();
+  if (!pickLibraryCache || pickLibraryCache.dir !== dir || Date.now() - pickLibraryCache.at > PICK_LIBRARY_TTL_MS) {
+    const value = loadOwnershipLibrary().then(lib => ({ lib, index: buildPickIndex(lib.index.tracks) }));
+    const entry = { dir, at: Date.now(), value };
+    pickLibraryCache = entry;
+    value.catch(() => { if (pickLibraryCache === entry) pickLibraryCache = null; });
+  }
+  return pickLibraryCache.value;
+}
+
+/** A playlist track as the link handlers take it. */
+function linkTarget(artist: unknown, title: unknown): { artist: string; title: string } {
+  const a = typeof artist === 'string' ? artist.trim() : '';
+  const t = typeof title === 'string' ? title.trim() : '';
+  if (!a && !t) throw new Error('Which track? Give its artist and title as the playlist names them.');
+  return { artist: a, title: t };
+}
+
+handleIpc('library-links:search', async (
+  _event,
+  { query = '', near, rekordboxOnly = false, limit = 100 }: { query?: string; near?: { artist?: string; title?: string }; rekordboxOnly?: boolean; limit?: number } = {}
+): Promise<import('./types').LibraryPickSearch> => {
+  try {
+    const { lib, index } = await pickLibrary();
+    const { results, total } = searchPickIndex(index, String(query ?? ''), {
+      limit: Math.min(500, Math.max(1, Number(limit) || 100)),
+      rekordboxOnly: rekordboxOnly === true,
+    });
+    let suggestions: import('./types').LibraryPickTrack[] | undefined;
+    if (near && (near.artist || near.title)) {
+      const mod = await sourcingLibrary();
+      const want = { artist: String(near.artist ?? ''), title: String(near.title ?? '') };
+      // The same scoring the check uses, without its thresholds: the closest
+      // tracks, however unsure, since the check already missed this one.
+      suggestions = mod.findLibraryMatches({ ...want, key: mod.makeTrackKey(want.artist, want.title) }, lib.index, 8)
+        .filter(c => c.confidence >= 0.3 && (!rekordboxOnly || c.track.in_rekordbox))
+        .map(c => toPickTrack(c.track, c.confidence));
+    }
+    return {
+      success: true,
+      results: results.map(t => toPickTrack(t)),
+      total,
+      ...(suggestions ? { suggestions } : {}),
+      librarySize: index.tracks.length,
+      rekordboxCount: index.rekordboxCount,
+    };
+  } catch (error) {
+    mainLog.error('IPC library-links:search failed:', error);
+    return { success: false, results: [], total: 0, librarySize: 0, rekordboxCount: 0, error: error instanceof Error ? error.message : "Couldn't read your library" };
+  }
+});
+
+handleIpc('library-links:link', async (_event, { artist, title, filePath }: { artist: string; title: string; filePath: string }) => {
+  try {
+    const target = linkTarget(artist, title);
+    if (typeof filePath !== 'string' || !filePath) throw new Error('Which library track? Give its file path, from library-links:search.');
+    const [{ lib }, mod] = await Promise.all([pickLibrary(), sourcingLibrary()]);
+    const track = findCollectionTrack(lib.index.tracks, filePath);
+    if (!track?.file_path) throw new Error(`That track isn't in your library any more (${filePath}). Search again.`);
+    const link = saveLibraryLink({
+      key: mod.makeTrackKey(target.artist, target.title),
+      ...target,
+      filePath: track.file_path,
+      rbId: track.in_rekordbox && track.rb_id != null ? String(track.rb_id) : null,
+      libArtist: track.artist || '',
+      libTitle: track.title || '',
+    });
+    mainLog.info(`Linked "${target.artist} - ${target.title}" to ${track.file_path}${link.rbId ? ` (Rekordbox ${link.rbId})` : ''}`);
+    return { success: true, link, track: toPickTrack(track) };
+  } catch (error) {
+    mainLog.error('IPC library-links:link failed:', error);
+    return { success: false, error: error instanceof Error ? error.message : "Couldn't link the track" };
+  }
+});
+
+handleIpc('library-links:unlink', async (_event, { artist, title }: { artist: string; title: string }) => {
+  try {
+    const target = linkTarget(artist, title);
+    const removed = removeLibraryLink((await sourcingLibrary()).makeTrackKey(target.artist, target.title));
+    if (removed) mainLog.info(`Unlinked "${target.artist} - ${target.title}"`);
+    return { success: true, removed };
+  } catch (error) {
+    mainLog.error('IPC library-links:unlink failed:', error);
+    return { success: false, error: error instanceof Error ? error.message : "Couldn't unlink the track" };
+  }
+});
+
+handleIpc('library-links:list', async () => {
+  try {
+    return { success: true, links: listLibraryLinks() };
+  } catch (error) {
+    mainLog.error('IPC library-links:list failed:', error);
+    return { success: false, error: error instanceof Error ? error.message : "Couldn't read the linked tracks" };
+  }
+});
 
 /** CSV → TrackRecords via the same parser the CSV preview uses. */
 async function readCsvTracks(csvPath: string): Promise<TrackRecord[]> {
@@ -3197,18 +3326,29 @@ handleIpc(
         } satisfies import('./types').SourcePlaylistInfo);
         phase1Tracks = spotifyTracksToTrackRecords(spotifyTracks);
       } else if (soundcloudSetUrl) {
-        safeSend(event.sender, 'library-sourcing:phase1-progress', { phase: 'parsing', current: 0, total: 1, message: 'Fetching SoundCloud set…' });
+        // soundcloud.com/you/likes is the signed-in account's likes, read the same way as a set.
+        const likes = isSoundCloudLikesLink(soundcloudSetUrl);
+        safeSend(event.sender, 'library-sourcing:phase1-progress', { phase: 'parsing', current: 0, total: 1, message: likes ? 'Reading your SoundCloud likes. A Chrome window opens for this…' : 'Fetching SoundCloud set…' });
         const set = await fetchSoundCloudSet(soundcloudSetUrl, (loaded, total) => {
           safeSend(event.sender, 'library-sourcing:phase1-progress', {
-            phase: 'parsing', current: loaded, total, message: `Fetching set: ${loaded}/${total}`
+            phase: 'parsing', current: loaded, total, message: `${likes ? 'Reading likes' : 'Fetching set'}: ${loaded}/${total}`
           });
         }, () => {
           safeSend(event.sender, 'library-sourcing:phase1-progress', {
-            phase: 'parsing', current: 0, total: 1, message: 'This set is private. Sign in to SoundCloud in the Chrome window that just opened…'
+            phase: 'parsing', current: 0, total: 1, message: likes
+              ? 'Sign in to SoundCloud in the Chrome window that just opened…'
+              : 'This set is private. Sign in to SoundCloud in the Chrome window that just opened…'
           });
         });
         if (set.tracks.length === 0) {
-          return { success: false, error: `Set "${set.name}" contains no playable tracks.` };
+          return {
+            success: false,
+            error: likes
+              ? (set.leftOut?.alreadyFetched
+                ? `Nothing new in your likes: all ${set.trackCount} are your own uploads or were already downloaded.`
+                : 'Your SoundCloud likes are empty.')
+              : `Set "${set.name}" contains no playable tracks.`
+          };
         }
         safeSend(event.sender, 'library-sourcing:playlist-info', {
           name: set.name,
@@ -3254,7 +3394,8 @@ handleIpc(
           album: t.matchedLibraryTrack?.album || t.album,
           genre: t.matchedLibraryTrack?.genre || t.genre,
           filePath: t.matchedLibraryTrack?.filePath || t.filePath || '',
-          duration: t.matchedLibraryTrack?.duration || t.duration
+          duration: t.matchedLibraryTrack?.duration || t.duration,
+          ...(t.linked ? { linked: true, sourceArtist: t.artist, sourceTitle: t.title } : {}),
         }))
         .filter(r => !!r.filePath);
 
@@ -3943,8 +4084,9 @@ handleIpc('upgrade-swap:apply', async (event, { rbIds }: { rbIds: string[] }) =>
     if (!Array.isArray(rbIds) || rbIds.length === 0) return { success: false, error: 'Nothing to swap' };
     const result = await applyUpgradeSwap(rbIds.map(String), await upgradeSwapDeps(event.sender));
     // Rekordbox's file paths changed: the "never trash what Rekordbox points
-    // at" guard must re-read them.
+    // at" guard must re-read them, and so must the "I have it" picker.
     rekordboxPathCache = null;
+    pickLibraryCache = null;
     return { success: true, result };
   } catch (error) {
     mainLog.error('IPC upgrade-swap:apply failed:', error);

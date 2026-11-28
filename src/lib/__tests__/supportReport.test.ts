@@ -7,6 +7,8 @@ describe('scrubForReport', () => {
       .toBe('{"gateEmail":"[redacted]","gateFirstName":"[redacted]","gatePostcode":"[redacted]","key":"8A"}');
     expect(scrubForReport('"text": "{\\n \\"gateLastName\\": \\"Rivera\\", \\"title\\": \\"Go Back\\"}"'))
       .toBe('"text": "{\\n \\"gateLastName\\": \\"[redacted]\\", \\"title\\": \\"Go Back\\"}"');
+    expect(scrubForReport('{"gatePhone":"512-555-0100","gateBirthDate":"1994-03-07","gateGender":"Female","gateComment":"dis shit nasty"}'))
+      .toBe('{"gatePhone":"[redacted]","gateBirthDate":"[redacted]","gateGender":"[redacted]","gateComment":"dis shit nasty"}');
   });
 
   it('turns any email address into [email], and leaves the rest alone', () => {

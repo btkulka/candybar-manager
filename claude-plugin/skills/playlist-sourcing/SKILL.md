@@ -83,7 +83,9 @@ Read every probable row and every buy row. What the last three reviews taught:
 
 **Buy rows: check the artist before the score.** The title can match perfectly and the record still be wrong — "Vaultage 003" linked Vaultage 004, "Spit It Out" linked an unrelated track by a different artist, "Hidden" linked Dylan Fogarty's Hidden. The score and the artist floor both passed them. For every buy row compare `match.artists` with the wanted artist and `match.title`'s version with the wanted version. `candidates` shows what the other store found: two stores agreeing on artist and title is strong, one store with a different artist is suspect. `runnerUp` is the alternative link. Anything under 0.75 or with `scoreParts.penalty > 0` ("different version?" on the page) gets a sentence of its own.
 
-**Owned rows deserve a glance.** A ≥0.90 match can still be wrong when a one-word title lands on another artist's track. Scan the `owned` list for a matched title or artist that differs materially from the wanted one; the memory records "Starjunk 95 — Grimestar" being marked owned by "State Your Name".
+**Owned rows deserve a glance.** A ≥0.90 match can still be wrong when a one-word title lands on another artist's track. Scan the `owned` list for a matched title or artist that differs materially from the wanted one; the memory records "Starjunk 95 — Grimestar" being marked owned by "State Your Name". The exception is an owned row with `linked: true`: Ben linked it to that library track by hand, so leave it be.
+
+**Ben has a track the engine missed?** Link it with the `library_links` MCP tool (`search` with the playlist's artist and title, or a `query`, then `link` with the library track's `filePath`). Every later check, in the app and here, then counts it as owned. It's what "I have it" does on Track Lab's Find & buy.
 
 **notFound** usually means a bootleg, an edit, a SoundCloud- or Spotify-only release, or a continuous mix. Name the likely reason per track. When a release plainly should exist, look by hand with the `search_beatport` / `search_qobuz` MCP tools before calling it unavailable.
 

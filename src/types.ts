@@ -399,6 +399,11 @@ export type AppConfig = {
   /** The phone number download gates get when they ask (a phone or mobile
    *  box beside the email). Asked in the setup guide; kept in secrets.json. */
   gatePhone: string;
+  /** Date of birth (YYYY-MM-DD) and gender, for download gates and fan sign-up
+   *  forms that ask (a birthday box, an age check, a gender menu). Kept in
+   *  secrets.json; typed only into pages that ask. */
+  gateBirthDate: string;
+  gateGender: string;
   floatingConsoleEnabled: boolean;
   activeTab: string;
   checkCsvPath: string;
@@ -499,6 +504,60 @@ export type LibraryMatchedRow = {
   genre?: string;
   filePath: string;
   duration?: number;
+  /** Linked by hand ("I have it"), not matched by name. artist and title are
+   *  still the library track's. */
+  linked?: boolean;
+  /** A linked row's artist and title as the playlist names them: the link is
+   *  keyed on these, so unlinking needs them. */
+  sourceArtist?: string;
+  sourceTitle?: string;
+  /** Renderer only: where a row linked on screen came from, put back if it's
+   *  unlinked before the next check. */
+  restore?: { match: import('./lib/qobuzCart').QobuzCartMatch; probable?: LibraryProbableRow; ticked?: boolean; at?: number };
+};
+
+/** A library track as the "I have it" picker on Find & buy shows it. */
+export type LibraryPickTrack = {
+  artist: string;
+  title: string;
+  album: string;
+  filePath: string;
+  inRekordbox: boolean;
+  /** File type from the extension: AIFF, WAV, FLAC, MP3… */
+  format: string;
+  lossless: boolean | null;
+  /** How alike it is to the playlist track, 0..1 (closest matches only). */
+  confidence?: number;
+};
+
+/** library-links:search: the library tracks matching a query, and the ones
+ *  closest to a playlist track when one is named. */
+export type LibraryPickSearch = {
+  success: boolean;
+  results: LibraryPickTrack[];
+  /** Every track the query matched; `results` holds the first `limit`. */
+  total: number;
+  /** Closest to `near` by the same scoring the check uses, best first. */
+  suggestions?: LibraryPickTrack[];
+  librarySize: number;
+  /** Tracks in the Rekordbox collection (the rest are files it never imported). */
+  rekordboxCount: number;
+  error?: string;
+};
+
+/** A playlist track linked by hand to the library track it is. Every check
+ *  counts the playlist track as owned (lib/sourcing/library.mjs). */
+export type LibraryLink = {
+  /** makeTrackKey(artist, title) of the playlist track. */
+  key: string;
+  artist: string;
+  title: string;
+  filePath: string;
+  /** The Rekordbox content ID, so a file Rekordbox relocates stays linked. */
+  rbId: string | null;
+  libArtist: string;
+  libTitle: string;
+  linkedAt: string;
 };
 
 /** A row in the "probably in library" bucket — store match still produced so

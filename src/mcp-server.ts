@@ -1091,6 +1091,29 @@ tool(
 );
 
 tool(
+  'library_links',
+  'Playlist tracks Ben linked by hand to the track he already has (Find & buy\'s "I have it"). A linked track counts as owned in every check, whatever the name matching says. list: every link. search: find the library track to link, by words in its artist, title, album or file name (query), and/or the tracks closest to a playlist track (artist + title). link: artist + title as the playlist names them, and filePath of the library track from search. unlink: artist + title.',
+  {
+    action: z.enum(['list', 'search', 'link', 'unlink']),
+    artist: z.string().optional().describe('The playlist track\'s artist, as the playlist names it'),
+    title: z.string().optional().describe('The playlist track\'s title, as the playlist names it'),
+    query: z.string().optional().describe('For search: words to find in the library'),
+    filePath: z.string().optional().describe('For link: the library track\'s file path, from search'),
+    rekordboxOnly: z.boolean().optional().describe('For search: only tracks in the Rekordbox collection'),
+  },
+  async (a) => guarded(async () => {
+    if (a.action === 'list') return runApp('library-links:list');
+    if (a.action === 'search') {
+      const near = a.artist || a.title ? { artist: a.artist ?? '', title: a.title ?? '' } : undefined;
+      return runApp('library-links:search', [{ query: a.query ?? '', near, rekordboxOnly: a.rekordboxOnly === true, limit: 25 }]);
+    }
+    const track = { artist: need(a.artist, 'artist'), title: need(a.title, 'title') };
+    if (a.action === 'unlink') return runApp('library-links:unlink', [track]);
+    return runApp('library-links:link', [{ ...track, filePath: need(a.filePath, 'filePath') }]);
+  })
+);
+
+tool(
   'dismissed_issues',
   'Library health issues and duplicate pairs Ben dismissed ("not a problem"): list the dismissed issues, dismiss or restore one, or dismiss a duplicate pair.',
   {
@@ -1194,7 +1217,7 @@ tool(
 
 tool(
   'find_sources',
-  'Find & buy, as the Sources tab runs it inside Track Lab: read a Spotify playlist, CSV or SoundCloud set, check it against Rekordbox, and find lossless store copies of what\'s missing (Beatport before Qobuz; lossy matches excluded). Returns owned / probable / store matches / not found. source_playlist is the script version of the same search.',
+  'Find & buy, as the Sources tab runs it inside Track Lab: read a Spotify playlist, CSV or SoundCloud set (or the signed-in account\'s likes: pass https://soundcloud.com/you/likes as soundcloudSetUrl; tracks already downloaded and the account\'s own uploads are left out), check it against Rekordbox, and find lossless store copies of what\'s missing (Beatport before Qobuz; lossy matches excluded). Returns owned / probable / store matches / not found. source_playlist is the script version of the same search.',
   {
     spotifyPlaylistUrl: z.string().optional(),
     csvPath: z.string().optional(),
