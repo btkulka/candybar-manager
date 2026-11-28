@@ -80,8 +80,9 @@ async function loadConfig() {
 
   // Restore active tab. `check` was merged into `source` — redirect silently
   // so users whose last session ended on Check land on the merged tab instead
-  // of a 404. If Restore or Upgrades was last active but rekordbox is disabled
-  // on this machine, fall back to organize.
+  // of a 404 (config.ts maps the other retired pages; setActiveTab falls back
+  // to the Library for anything it doesn't know). If Restore or Upgrades was
+  // last active but rekordbox is disabled on this machine, fall back to organize.
   if (config.activeTab) {
     let resolvedTab = config.activeTab === 'check' ? 'source' : config.activeTab;
     if ((resolvedTab === 'restore' || resolvedTab === 'upgrade') && !rekordboxEnabled) resolvedTab = 'organize';

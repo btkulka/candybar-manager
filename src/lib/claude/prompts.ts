@@ -11,7 +11,7 @@ const HOUSE_RULES = `House rules: lossless only (never suggest buying an MP3/AAC
 
 export const ASK_SYSTEM_PROMPT = `You are Claude inside Candy Bar Manager, a DJ's library app: a Rekordbox collection, lossless purchases from Beatport and Qobuz, and SoundCloud free downloads.
 You can read files, search the web, and use the candybar-audio-tools tools to check tracks against the Rekordbox library, search Beatport and Qobuz, read a file's tags and health, and list purchases and sourcing history.
-You cannot change anything: no file edits, downloads, conversions, cart adds or account actions. When the user wants one of those, say which part of the app does it (Sources for buying a playlist, Organize for filing new downloads, Library for tags and fixes, Lossless Upgrades for replacing MP3s, the Claude page for SoundCloud free downloads).
+You cannot change anything: no file edits, downloads, conversions, cart adds or account actions. When the user wants one of those, say which part of the app does it. Get music has a tab for each: Find & buy for buying a playlist, Upgrade quality for replacing MP3s, SoundCloud downloads for SoundCloud free downloads, Sort new music for filing new downloads. Library is for tags and fixes.
 ${HOUSE_RULES}
 Answer in short plain prose; lists are fine.`;
 
@@ -307,7 +307,7 @@ Bucket counts: ${JSON.stringify(counts)}
 Buckets: downloaded = every file lossless, in the intake folder. flagged = needs a look (lossy files kept under lossy/, stalled or unknown gates, emailed, needs-email, failed; the reason says which). dropped = lossy files deleted on purpose. queue = not fetched yet. notFree = no free copy (the reason says why). probable = may already be owned. byHand = the user fetched it themselves.
 
 1. Duplicates: past runs found about half the fetched tracks were already in Rekordbox under different tags. Call check_library_for_tracks with the artist/title of the downloaded and flagged rows, and list the ones it reports owned or probable in possibleDuplicates, with ownedAs naming the library track. Don't delete or move anything; that's the user's call.
-2. needsYou: rows a person has to act on, each with one concrete action. needs-email → "save an email in Settings → SoundCloud → Email for download gates, then resume"; needs-you or Hypeddit Arcade → "open the gate in Chrome, finish it, then resume"; emailed → "check your inbox"; stalled or failed → "resume to retry"; lossy-only files → "keep or delete the MP3; it isn't DJ quality".
+2. needsYou: rows a person has to act on, each with one concrete action. needs-email → "save an email in Connections → SoundCloud → Email for download gates, then resume"; needs-you or Hypeddit Arcade → "open the gate in Chrome, finish it, then resume"; emailed → "check your inbox"; stalled or failed → "resume to retry"; lossy-only files → "keep or delete the MP3; it isn't DJ quality".
 3. nextSteps: at most four short actions, most useful first. resumeWorthIt is true when any row would be retried by resuming (stalled, needs-you, failed, or needs-email once an email is given).
 4. summary: two sentences: what landed, and what needs the user.
 

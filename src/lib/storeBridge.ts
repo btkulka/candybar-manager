@@ -1,7 +1,7 @@
 /**
  * The app's store accounts, for processes outside it.
  *
- * Qobuz and Beatport sign-ins live in the app (Settings → Qobuz / Beatport):
+ * Qobuz and Beatport sign-ins live in the app (Connections → Qobuz / Beatport):
  * one session partition per account, read invisibly. Claude's MCP tools and
  * the playlist-sourcing cart fill used to keep Chrome profiles of their own,
  * so signing in on one side didn't count on the other. Now they ask the

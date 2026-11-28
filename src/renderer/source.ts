@@ -21,7 +21,7 @@ import {
 import { isStoreCheckoutStep } from '../lib/mainGuards';
 import { exportM3u8, exportRekordbox, exportCsv } from './libraryExport';
 import { isArtistHeader, isTitleHeader } from '../lib/csvHeaders';
-import { attachSourcingReview, claudeVerdictHtml, startSourcingReview, SPINNER_SVG } from './claudeReview';
+import { attachSourcingReview, claudeVerdictHtml, SPINNER_SVG } from './claudeReview';
 import { openLibraryPicker } from './libraryPicker';
 
 // Find and buy tracks: a Spotify playlist, SoundCloud set or spreadsheet is
@@ -470,17 +470,17 @@ const SPOTIFY_LINKISH = /open\.spotify\.com|spotify\.link|^spotify:|^[a-zA-Z0-9]
 const SOUNDCLOUD_LINKISH = /soundcloud\.com|on\.soundcloud/i;
 
 /** Anything pasted that's a link rather than words to search Spotify for. */
-export function looksLikeLink(v: string): boolean {
+function looksLikeLink(v: string): boolean {
   return SPOTIFY_LINKISH.test(v) || SOUNDCLOUD_LINKISH.test(v) || /^[a-z][a-z0-9+.-]*:\/\//i.test(v) || /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S/i.test(v);
 }
 
 /**
- * The Spotify playlist search under a link field (here, and Source a playlist on
- * the Claude skills page): words in the field search Spotify playlists through
- * the main process, and a link is left to the field's own reading. Mount it
- * before the field's own listeners, so Enter on a highlighted result picks it.
+ * The Spotify playlist search under the link field: words in the field search
+ * Spotify playlists through the main process, and a link is left to the
+ * field's own reading. Mount it before the field's own listeners, so Enter on
+ * a highlighted result picks it.
  */
-export function mountPlaylistSearch(slot: HTMLElement, input: HTMLInputElement, onPick: (item: SpotifyItem) => void): SpotifySearchHandle {
+function mountPlaylistSearch(slot: HTMLElement, input: HTMLInputElement, onPick: (item: SpotifyItem) => void): SpotifySearchHandle {
   return mountSpotifySearch(slot, {
     input,
     types: ['playlist'],
@@ -497,7 +497,7 @@ export function mountPlaylistSearch(slot: HTMLElement, input: HTMLInputElement, 
 }
 
 /** "Daft Punk Greatest Hits (by Red Franzen)": a picked playlist, for a field's help line. */
-export function pickedPlaylistLabel(item: SpotifyItem): string {
+function pickedPlaylistLabel(item: SpotifyItem): string {
   return `${item.name}${item.owner ? ` (by ${item.owner})` : ''}`;
 }
 
@@ -2018,16 +2018,6 @@ function currentSpec(): SourceSpec | null {
   if (sourceType === 'csv') return csvPath ? { kind: 'csv', ref: csvPath } : null;
   if (sourceType === 'spotify') return spotifyUrlValid ? { kind: 'spotify', ref: spotifyPlaylistUrl } : null;
   return soundcloudUrlValid ? { kind: 'soundcloud', ref: soundcloudSetUrl } : null;
-}
-
-/** The Claude skills page's "Source a playlist": the usual check of a link or
- *  spreadsheet, then Claude's review with the playlist-sourcing skill, all in
- *  this page's list. Resolves once the check is done (the review runs on). */
-export async function sourceWithClaude(spec: { kind: SourceType; ref: string }): Promise<boolean> {
-  appendMode = false;
-  const ok = await runSearch(spec);
-  if (ok) startSourcingReview();
-  return ok;
 }
 
 /** Check one source: the library check, then the store search. Returns true

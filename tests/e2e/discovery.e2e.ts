@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
-import { launchApp, LaunchedApp, NAV_PAGES } from './helpers';
+import { launchApp, LaunchedApp, NAV_PAGES, openNavPage } from './helpers';
 
 /**
  * Discovery suite: probes the running app for the presence and wiring of
@@ -8,7 +8,7 @@ import { launchApp, LaunchedApp, NAV_PAGES } from './helpers';
  */
 
 interface FeatureProbe {
-  page: typeof NAV_PAGES[number]['key'];
+  page: string;
   name: string;
   selector: string;
   expect: 'exists' | 'visible' | 'enabled';
@@ -132,7 +132,7 @@ describe('discovery: feature probe report', () => {
     for (const probe of FEATURE_PROBES) {
       const nav = NAV_PAGES.find(p => p.key === probe.page);
       if (nav) {
-        await app.page.locator(nav.nav).first().click().catch(() => {});
+        await openNavPage(app.page, nav).catch(() => {});
         await app.page.waitForTimeout(150);
       }
 

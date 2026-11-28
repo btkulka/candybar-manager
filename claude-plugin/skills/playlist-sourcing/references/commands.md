@@ -85,7 +85,7 @@ node lib/sourcing/cart.mjs <session.json> [--store beatport|qobuz] [--force]
 
 | Store | How | Sign-in | Notes |
 |---|---|---|---|
-| Beatport | Track Lab's Beatport account (the first in Settings): `api.beatport.com` with that account's token; WAV, then AIFF, then FLAC | Track Lab's account; none signed in → nothing added, says so | reads the cart first, so re-runs never double-add; `AlreadyPurchased` moves the row `buy → flagged` ("download it from your Beatport library and import it") |
+| Beatport | Track Lab's Beatport account (the first in Connections): `api.beatport.com` with that account's token; WAV, then AIFF, then FLAC | Track Lab's account; none signed in → nothing added, says so | reads the cart first, so re-runs never double-add; `AlreadyPurchased` moves the row `buy → flagged` ("download it from your Beatport library and import it") |
 | Qobuz | Track Lab's Qobuz account: it re-reads the track's tiers and adds a lossless one with the XHR the site's own button sends | Track Lab opens its own sign-in window if the account is signed out | a plain link to the add-cart URL is a 404 (verified 2026-09-07), which is why the page can't do this |
 
 The adds go through Track Lab (lib/storeBridge.mjs), which is started if it's closed. Each added row gets `cartAdded` (ISO time) and the session is rewritten afterwards; `--force` re-adds rows already marked. Output on stdout: `{"beatport": {added, failed, purchased, signedIn}, "qobuz": {added, failed, purchased, signedIn}}`. Re-render the page afterwards.
@@ -94,8 +94,8 @@ The adds go through Track Lab (lib/storeBridge.mjs), which is started if it's cl
 
 MCP: `store_login { store: "qobuz" | "beatport" | "soundcloud", timeoutSeconds? }`.
 
-- **Qobuz and Beatport** sign in through Track Lab (started if it's closed): it opens its own sign-in window for each of its accounts in Settings, making the first one if there are none. The app, `list_purchases`, `download_track` and `cart.mjs` all use those accounts, so a sign-in anywhere counts everywhere. Shell equivalent: sign in from Track Lab's Settings → Qobuz / Beatport.
-- **SoundCloud** opens its Chrome profile (`~/.cache/candybar-manager/playwright-profiles/soundcloud`) and waits for the sign-in. Track Lab's Settings → SoundCloud and its Connections pill use the same profile.
+- **Qobuz and Beatport** sign in through Track Lab (started if it's closed): it opens its own sign-in window for each of its accounts in Connections, making the first one if there are none. The app, `list_purchases`, `download_track` and `cart.mjs` all use those accounts, so a sign-in anywhere counts everywhere. Shell equivalent: sign in from Track Lab's Connections → Qobuz / Beatport.
+- **SoundCloud** opens its Chrome profile (`~/.cache/candybar-manager/playwright-profiles/soundcloud`) and waits for the sign-in. Track Lab's Connections → SoundCloud and its top-bar pill use the same profile.
 
 Nothing account-shaped ever uses stored passwords or a private API login: Qobuz and Beatport run on Track Lab's signed-in sessions, SoundCloud on the real Chrome profile.
 

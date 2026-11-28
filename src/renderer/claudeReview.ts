@@ -180,13 +180,6 @@ export function ensureSourcingReviewButton(): void {
   anchor.parentElement.insertBefore(btn, anchor);
 }
 
-/** Start "Check with Claude" from code (the Claude skills page), as if pressed. */
-export function startSourcingReview(): void {
-  ensureSourcingReviewButton();
-  const btn = document.getElementById('source-claude-review') as HTMLButtonElement | null;
-  if (btn && !running) void runReview(btn);
-}
-
 /** Called once by Find & buy to hand over its rows. */
 export function attachSourcingReview(h: SourcingReviewHost): void {
   host = h;

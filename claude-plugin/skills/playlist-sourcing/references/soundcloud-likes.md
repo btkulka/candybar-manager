@@ -28,10 +28,10 @@ A set link is anything with `/sets/` in it, pasted as is — `?si=…` share jun
 | `--resume PATH` | — | reuse an earlier session's rows; pending rows are fetched and gates that stalled (`needs-you`, `stalled`, `failed`, plus `needs-email` once `--email` is given) are retried — this is how a Hypeddit Arcade round is finished: run, rate in the window, resume |
 | `--assist SEC` | 0 | when a gate stalls, bring the tab forward and wait this long for the user to finish it |
 | `--gate-timeout SEC` | 90 | per-gate automation budget |
-| `--email ADDR` | the one saved in Track Lab's Settings → SoundCloud | fill gates that demand an address; never sent anywhere else |
+| `--email ADDR` | the one saved in Track Lab's Connections → SoundCloud | fill gates that demand an address; never sent anywhere else |
 | `--no-email` | — | give gates no address this run, even if one is saved |
 | `--sc-actions LIST` | `follow,like,comment` | account actions a gate may do **for real** through the session; add `repost` (opt-in — it is public on the profile) or `none` |
-| `--comment TEXT` | the saved one | the comment left when a gate asks for one, for this run only. By default it's `gateComment` from Settings → SoundCloud (Ben's is `dis shit nasty`); with none saved, gates that insist on a comment are left for a person. Don't override it |
+| `--comment TEXT` | the saved one | the comment left when a gate asks for one, for this run only. By default it's `gateComment` from Connections → SoundCloud (Ben's is `dis shit nasty`); with none saved, gates that insist on a comment are left for a person. Don't override it |
 | `--login-timeout SEC` | 300 | when the profile is signed out, wait this long for a sign-in on the window (`0` = fail instead) |
 | `--headless` | off | fine for reading likes; gates may refuse it |
 

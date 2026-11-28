@@ -43,7 +43,7 @@ export function gateEmailFieldHtml(id: string, needing: number): string {
         <strong>Email for download pages</strong>
         <span>${warn
           ? `${needing === 1 ? 'One of these asks' : `${needing} of these ask`} for an email before ${needing === 1 ? 'it gives' : 'they give'} the file. Without one, ${needing === 1 ? "it's" : "they're"} skipped.`
-          : "Some download pages won't give the file without one. It's only typed into those pages, and saved in Settings → SoundCloud."}</span>
+          : "Some download pages won't give the file without one. It's only typed into those pages, and saved in Connections → SoundCloud."}</span>
       </span>
       <input type="email" id="${id}" value="${escapeHtml(value)}" placeholder="you@example.com" autocomplete="email" spellcheck="false" />
     </label>`;

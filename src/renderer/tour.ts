@@ -3,8 +3,8 @@
  *
  * Dims the app and spotlights one area at a time with a short card explaining
  * it, switching pages as it goes. Starts on a machine's first launch (config
- * `tutorialCompleted` is false) and replays from the ? button in the topbar or
- * Settings → Library. Someone whose config predates the tour gets a one-time
+ * `tutorialCompleted` is false) and replays from "Take the tour" in the side
+ * bar or Settings → Folders & general. Someone whose config predates the tour gets a one-time
  * toast offering it instead (`tourOffered`).
  * Finishing or skipping marks it completed; quitting mid-tour does not, so it
  * comes back next launch.
@@ -19,11 +19,16 @@ interface TourStep {
   target?: string;
   /** Page to show behind the step. */
   page?: string;
+  /** Leave the step out (a page this profile doesn't have). */
+  skip?: () => boolean;
   title: string;
   body: string;
   /** Primary button on the last step; runs after the tour closes. */
   action?: { label: string; run: () => void };
 }
+
+const GET_MUSIC = '.nav-link[data-page-group="get-music"]';
+const noRekordbox = () => document.body.classList.contains('no-rekordbox');
 
 const STEPS: TourStep[] = [
   {
@@ -32,8 +37,33 @@ const STEPS: TourStep[] = [
   },
   {
     target: '.topbar-nav',
-    title: 'Everything lives in the side bar',
-    body: 'Pages are grouped by what you\'re doing: looking after your library, getting new music, getting ready for a gig, and fixing things.',
+    title: 'Four places in the side bar',
+    body: 'Get music, your Library, a USB check before a gig, and Tools for the jobs you rarely need.',
+  },
+  {
+    target: GET_MUSIC,
+    page: 'source',
+    title: 'Get music',
+    body: 'Everything about getting tracks, on tabs across the top of the page. It opens on Find & buy: add a Spotify playlist, a SoundCloud set or a spreadsheet, and Track Lab shows which tracks you already have and finds full-quality copies of the rest on Qobuz and Beatport.',
+  },
+  {
+    target: GET_MUSIC,
+    page: 'upgrade',
+    skip: noRekordbox,
+    title: 'Upgrade quality',
+    body: 'A Get music tab. Pick a Rekordbox playlist: Track Lab finds the MP3s and streaming tracks, helps you get full-quality copies, then swaps them in for you — keeping your cue points, play counts and date added.',
+  },
+  {
+    target: GET_MUSIC,
+    page: 'soundcloud',
+    title: 'SoundCloud downloads',
+    body: 'A Get music tab. Track Lab fetches the free downloads from your SoundCloud likes or a set, and keeps only the full-quality files.',
+  },
+  {
+    target: GET_MUSIC,
+    page: 'organize',
+    title: 'Sort new music',
+    body: 'The last Get music tab. Point it at the folder your downloads land in, and it files each track into your library, one folder per artist. Nothing moves until you say so.',
   },
   {
     target: '.nav-link[data-page="library"]',
@@ -42,45 +72,21 @@ const STEPS: TourStep[] = [
     body: 'Your whole collection at a glance: what\'s ready to play, what could use a fix (like missing cover art or a lower-quality file), and any drives plugged in. Track Lab checks it again every time it opens.',
   },
   {
-    target: '.nav-link[data-page="organize"]',
-    page: 'organize',
-    title: 'Sort new music',
-    body: 'Point it at the folder your downloads land in, and it files each track into your library, one folder per artist. Nothing moves until you say so.',
-  },
-  {
-    target: '.nav-link[data-page="source"]',
-    page: 'source',
-    title: 'Find & buy',
-    body: 'Add a Spotify playlist, a SoundCloud set or a spreadsheet. Track Lab shows which tracks you already have and finds full-quality copies of the rest on Qobuz and Beatport. Playlists are saved, so you can check one again in a click.',
-  },
-  {
-    target: '.nav-link[data-page="upgrade"]',
-    page: 'upgrade',
-    title: 'Upgrade quality',
-    body: 'Pick a Rekordbox playlist. Track Lab finds the MP3s and streaming tracks, helps you buy full-quality copies, then swaps them in for you — keeping your cue points, play counts and date added.',
-  },
-  {
     target: '.nav-link[data-page="usb-health"]',
     page: 'usb-health',
     title: 'Check a USB',
     body: 'Before a gig, plug in your USB stick and make sure every track on it will play on Pioneer CDJs and XDJs.',
   },
   {
-    target: '.nav-link[data-page="restore"]',
-    page: 'restore',
-    title: 'Restore library',
-    body: 'Lost your library? Rebuild it from a Rekordbox backup file, your USB sticks, and the tracks you\'ve bought on Beatport and Qobuz.',
-  },
-  {
-    target: '.nav-link[data-page="splice-recovery"]',
-    page: 'splice-recovery',
-    title: 'Splice samples',
-    body: 'Ableton project missing sounds? Track Lab finds them on Splice and downloads them back into place.',
+    target: '.nav-link[data-page="tools"]',
+    page: 'tools',
+    title: 'Tools',
+    body: 'The jobs you rarely need. Lost your library? Rebuild it from a Rekordbox backup, your USB sticks and what you\'ve bought. Ableton project missing sounds? Get them back from Splice.',
   },
   {
     target: '#connections-toggle',
     title: 'Your connections',
-    body: 'This says whether Spotify, SoundCloud, Qobuz and Beatport are working, in a few words. Click it to see each one and sign in.',
+    body: 'This says whether Spotify, SoundCloud, Qobuz and Beatport are working, in a few words. Click it to see each one, sign in, and manage your accounts.',
   },
   {
     target: '#open-setup, #start-tour, #open-settings',
@@ -107,7 +113,7 @@ let inerted: HTMLElement[] = [];
 
 export function startTour(): void {
   if (root) return;
-  steps = STEPS.filter((s) => !s.target || targetRect(s.target));
+  steps = STEPS.filter((s) => !s.skip?.() && (!s.target || targetRect(s.target)));
   index = 0;
   pageBeforeTour = document.querySelector('.page.active')?.id.replace(/^page-/, '') ?? null;
   focusBeforeTour = document.activeElement instanceof HTMLElement ? document.activeElement : null;

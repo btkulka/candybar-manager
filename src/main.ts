@@ -2090,7 +2090,7 @@ handleIpc(
       if (spotifyPlaylistUrl) {
         const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
         if (!config.spotifyClientId || !config.spotifyClientSecret) {
-          return { id: runId, success: false, error: 'Spotify credentials not configured. Go to Settings to add your Spotify Client ID and Secret.' };
+          return { id: runId, success: false, error: 'Spotify credentials not configured. Go to Connections → Spotify to add your Spotify Client ID and Secret.' };
         }
         progress({ phase: 'playlist', current: 0, total: 1, message: 'Fetching Spotify playlist…' });
         const { tracks: spotifyTracks } = await getPlaylistTracksAny(
@@ -3090,7 +3090,7 @@ handleIpc(
       if (spotifyPlaylistUrl) {
         const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
         if (!config.spotifyClientId || !config.spotifyClientSecret) {
-          return { success: false, error: 'Spotify credentials not configured. Go to Settings to add your Spotify Client ID and Secret.' };
+          return { success: false, error: 'Spotify credentials not configured. Go to Connections → Spotify to add your Spotify Client ID and Secret.' };
         }
 
         safeSend(event.sender, 'qobuz-cart-search-progress', { current: 0, total: 1, currentTrack: 'Fetching Spotify playlist...' });
@@ -3299,7 +3299,7 @@ handleIpc(
 
       if (spotifyPlaylistUrl) {
         if (!config.spotifyClientId || !config.spotifyClientSecret) {
-          return { success: false, error: 'Spotify credentials not configured. Go to Settings to add your Spotify Client ID and Secret.' };
+          return { success: false, error: 'Spotify credentials not configured. Go to Connections → Spotify to add your Spotify Client ID and Secret.' };
         }
         safeSend(event.sender, 'library-sourcing:phase1-progress', { phase: 'parsing', current: 0, total: 1, message: 'Fetching Spotify playlist…' });
         const { playlist, tracks: spotifyTracks } = await getPlaylistTracksAny(
@@ -3628,7 +3628,7 @@ handleIpc('lossless-upgrade:run', async (event, { playlistId }: { playlistId: st
     if (toResolve.length > 0) {
       const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
       if (!config.spotifyClientId || !config.spotifyClientSecret) {
-        for (const { row } of toResolve) row.note = 'Add Spotify credentials in Settings to read streaming titles';
+        for (const { row } of toResolve) row.note = 'Add Spotify credentials in Connections → Spotify to read streaming titles';
       } else {
         send({ phase: 'resolving', current: 0, total: toResolve.length, message: `Reading ${toResolve.length} Spotify streaming titles…` });
         try {
@@ -4371,7 +4371,7 @@ async function addMatchesToCart(
     if (source === 'qobuz') {
       // Without a signed-in session every add would fail one by one; stop here.
       if (!(await loginQobuz(account.id))) {
-        return { success: false, error: 'Not signed in to Qobuz — the sign-in window was closed before sign-in finished. Connect Qobuz in Settings, then try again.' };
+        return { success: false, error: 'Not signed in to Qobuz — the sign-in window was closed before sign-in finished. Connect Qobuz in Connections → Qobuz, then try again.' };
       }
     } else {
       await loginBeatport(account.id);

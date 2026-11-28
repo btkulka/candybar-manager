@@ -374,7 +374,7 @@ const VIEWS: Record<StepId, () => StepView> = {
       <div class="field"><label for="setup-gate-comment">Comment <span class="setup-optional">(optional)</span></label>
         <input type="text" id="setup-gate-comment" value="${escapeHtml(config!.gateComment ?? '')}" maxlength="280" placeholder="What pages that want a comment get" />
         <p class="field-hint">A few pages post a comment on the SoundCloud track for you. Leave it empty and those ones wait for you instead.</p></div>
-      <p class="setup-note">${ICON.shield}<span>Only typed into download pages that ask, never sent anywhere else. Change them any time in Settings → SoundCloud.</span></p>
+      <p class="setup-note">${ICON.shield}<span>Only typed into download pages that ask, never sent anywhere else. Change them any time in Connections → SoundCloud.</span></p>
     `,
     buttons: [skipButton('details'), button('btn-primary', 'Continue', () => void saveDetails())],
   }),
@@ -517,12 +517,12 @@ const VIEWS: Record<StepId, () => StepView> = {
 
   done: () => {
     const rows: Array<{ id: StepId; label: string; later: string }> = [
-      { id: 'details', label: 'Your name and email for download pages', later: 'Add them in Settings → SoundCloud' },
+      { id: 'details', label: 'Your name and email for download pages', later: 'Add them in Connections → SoundCloud' },
       { id: 'library', label: 'Your music library', later: 'Choose it in Settings → Library' },
       { id: 'folders', label: 'New downloads and set-aside folders', later: 'Change them in Settings → Library' },
       { id: 'rekordbox', label: 'Rekordbox', later: 'Turn it on or off in Settings → Library' },
-      { id: 'spotify', label: 'Spotify', later: 'Connect it any time in Settings → Spotify' },
-      { id: 'stores', label: 'Qobuz, Beatport and SoundCloud', later: 'Sign in any time in Settings' },
+      { id: 'spotify', label: 'Spotify', later: 'Connect it any time in Connections → Spotify' },
+      { id: 'stores', label: 'Qobuz, Beatport and SoundCloud', later: 'Sign in any time in Connections, at the top right' },
     ];
     return {
       html: `
@@ -651,7 +651,7 @@ async function testSpotify(): Promise<boolean> {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** The address fields and their twins in Settings → SoundCloud. */
+/** The address fields and their twins in Connections → SoundCloud. */
 const SETTINGS_ADDRESS_FIELDS = [
   ['gateAddressLine1', 'setting-gate-addr-line1'], ['gateCity', 'setting-gate-addr-city'], ['gateRegion', 'setting-gate-addr-region'],
   ['gatePostcode', 'setting-gate-addr-postcode'], ['gateCountry', 'setting-gate-addr-country'],

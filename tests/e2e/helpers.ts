@@ -58,11 +58,28 @@ export async function launchApp(): Promise<LaunchedApp> {
   };
 }
 
-export const NAV_PAGES = [
-  { key: 'library',    pageId: 'page-library',    nav: '[data-page="library"]' },
-  { key: 'organize',   pageId: 'page-organize',   nav: '[data-page="organize"]' },
-  { key: 'check',      pageId: 'page-check',      nav: '[data-page="check"]' },
-  { key: 'source',     pageId: 'page-source',     nav: '[data-page="source"]' },
-  { key: 'upgrade',    pageId: 'page-upgrade',    nav: '[data-page="upgrade"]' },
-  { key: 'usb-health', pageId: 'page-usb-health', nav: '[data-page="usb-health"]' },
-] as const;
+// The side nav has four links. Get music's pages are tabs at the top of each
+// of them, and Restore and Splice open from cards on Tools: `via` is the side
+// nav link to click first, `nav` the tab or card button that is then on screen.
+const GET_MUSIC = '.nav-link[data-page-group="get-music"]';
+const TOOLS = '.nav-link[data-page="tools"]';
+const tab = (key: string) => `.page.active .subnav-link[data-page="${key}"]`;
+
+export const NAV_PAGES: readonly { key: string; pageId: string; nav: string; via?: string }[] = [
+  { key: 'library',         pageId: 'page-library',         nav: '.nav-link[data-page="library"]' },
+  { key: 'source',          pageId: 'page-source',          nav: tab('source'), via: GET_MUSIC },
+  { key: 'upgrade',         pageId: 'page-upgrade',         nav: tab('upgrade'), via: GET_MUSIC },
+  { key: 'soundcloud',      pageId: 'page-soundcloud',      nav: tab('soundcloud'), via: GET_MUSIC },
+  { key: 'organize',        pageId: 'page-organize',        nav: tab('organize'), via: GET_MUSIC },
+  { key: 'check',           pageId: 'page-check',           nav: '[data-page="check"]' },
+  { key: 'usb-health',      pageId: 'page-usb-health',      nav: '.nav-link[data-page="usb-health"]' },
+  { key: 'tools',           pageId: 'page-tools',           nav: TOOLS },
+  { key: 'restore',         pageId: 'page-restore',         nav: '#page-tools [data-page="restore"]', via: TOOLS },
+  { key: 'splice-recovery', pageId: 'page-splice-recovery', nav: '#page-tools [data-page="splice-recovery"]', via: TOOLS },
+];
+
+/** Open a page the way a person would: its side nav link, then its tab or card. */
+export async function openNavPage(page: Page, entry: { nav: string; via?: string }, timeout = 5000): Promise<void> {
+  if (entry.via) await page.locator(entry.via).first().click({ timeout });
+  await page.locator(entry.nav).first().click({ timeout });
+}

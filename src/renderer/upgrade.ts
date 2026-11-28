@@ -772,7 +772,7 @@ function buildFreeRow(r: LosslessUpgradeRow): HTMLElement {
   const gi = h.gateInfo;
   const needs = gi?.needs.length
     ? `<p>The download page asks for ${escapeHtml(listText(gi.needs.map(n => NEED_TEXT[n] || n)))}.${
-      needsAccountOk(h) ? ' Track Lab does the SoundCloud part only when the box below is ticked, with the comment saved in Settings.' : ''}${
+      needsAccountOk(h) ? ' Track Lab does the SoundCloud part only when the box below is ticked, with the comment saved in Connections → SoundCloud.' : ''}${
       gi.needs.includes('email') ? ' Your saved email is used for the email.' : ''}${
       gi.needs.includes('spotify-connect') ? ' The Spotify connect uses the Spotify account signed in to the download window.' : ''}</p>`
     : '';
@@ -1959,23 +1959,6 @@ function showProgress(p: LosslessUpgradeProgress) {
   progressBar.style.width = `${pct}%`;
   progressPercent.textContent = '';
   progressCount.textContent = p.total > 0 ? `${p.current.toLocaleString()} of ${plural(p.total, 'track')}` : '';
-}
-
-/** The Claude skills page's "Upgrade a Rekordbox playlist": the usual check of
- *  that playlist, then "Check with Claude" (the skill's upgrade rules) on its rows. */
-export async function upgradeWithClaude(playlistId: string): Promise<void> {
-  if (running || claudeRun) return;
-  if (!playlistsLoaded) await loadPlaylists();
-  playlistSelect.value = playlistId;
-  if (playlistSelect.value !== playlistId) {
-    showToast('error', "Couldn't find that playlist", 'Rekordbox may have changed. Pick it again on Upgrade quality.');
-    return;
-  }
-  await run();
-  if (!result) return;
-  ensureClaudeButton();
-  const btn = document.getElementById('upgrade-claude-check') as HTMLButtonElement | null;
-  if (btn) await runClaudeCheck(btn);
 }
 
 async function run() {

@@ -28,7 +28,7 @@ In a terminal session the input is a Rekordbox playlist, and Track Lab does the 
 4. Hand your answers back to the app so its Upgrade quality page shows them: `lossless_upgrade` `use_link` with the row's `rbId` and the free copy's link (the app checks it against the entry and keeps it across checks). A store pick is reported, not bought.
 5. Report: what's free (and what each download page asks for), what to buy and where, what has no lossless copy of that cut, and what needs relinking. Getting the free downloads (`lossless_upgrade` `fetch_free`, with a yes for the follow/like/comment steps) and the swap itself (`upgrade_swap`) wait for the user, like a cart.
 
-When Track Lab runs you itself ("Check with Claude" on Upgrade quality, or the Claude skills page), steps 1–2 are done already and the rows come in the prompt.
+When Track Lab runs you itself ("Check with Claude" on Upgrade quality), steps 1–2 are done already and the rows come in the prompt.
 
 ## What the app hands you
 

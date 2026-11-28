@@ -120,7 +120,7 @@ Only after the user has seen the buy list and said yes, or asked for it up front
 node lib/sourcing/cart.mjs <session.json> [--store beatport|qobuz]
 ```
 
-The adds run in Track Lab (started if it's closed), on the first Qobuz and Beatport account in its Settings, through the same cart code as the app's own Buy step: anything not marked lossless is refused, Qobuz gets a lossless tier only, and a re-run never double-adds. A Beatport track the account already owns moves to `flagged` with "download it from your Beatport library and import it". If a store has no signed-in account in Track Lab, nothing is added and the run says so: sign in from Settings or with `store_login`, which opens Track Lab's own sign-in window. Each added row gets `cartAdded`; re-render so the page shows "in cart". Checkout is theirs.
+The adds run in Track Lab (started if it's closed), on the first Qobuz and Beatport account in its Connections, through the same cart code as the app's own Buy step: anything not marked lossless is refused, Qobuz gets a lossless tier only, and a re-run never double-adds. A Beatport track the account already owns moves to `flagged` with "download it from your Beatport library and import it". If a store has no signed-in account in Track Lab, nothing is added and the run says so: sign in from Settings or with `store_login`, which opens Track Lab's own sign-in window. Each added row gets `cartAdded`; re-render so the page shows "in cart". Checkout is theirs.
 
 ## Report back
 
@@ -152,8 +152,8 @@ Paths below are the main profile's. Another profile keeps the same files under `
 | Named sessions | `$TRACK_LAB_ROOT/sourcing-sessions/` (gitignored); unnamed ones under `~/Library/Application Support/candybar-manager/sourcing-sessions/` |
 | Preview clips | `<session>.previews/` beside the session |
 | Spotify API credentials | `~/Library/Application Support/candybar-manager/secrets.json` (`spotifyClientId`, `spotifyClientSecret`) |
-| Store sign-ins | Qobuz and Beatport: Track Lab's own accounts (Settings → Qobuz / Beatport), reached through its socket `~/Library/Application Support/candybar-manager/store-bridge.sock`. SoundCloud: the Chrome profile `~/.cache/candybar-manager/playwright-profiles/soundcloud` (Beatport search still opens a `beatport` profile, signed in or not) |
-| Gate email | `gateEmail` in `~/Library/Application Support/candybar-manager/secrets.json` (Settings → SoundCloud); every SoundCloud run uses it unless given `--no-email` |
+| Store sign-ins | Qobuz and Beatport: Track Lab's own accounts (Connections → Qobuz / Beatport), reached through its socket `~/Library/Application Support/candybar-manager/store-bridge.sock`. SoundCloud: the Chrome profile `~/.cache/candybar-manager/playwright-profiles/soundcloud` (Beatport search still opens a `beatport` profile, signed in or not) |
+| Gate email | `gateEmail` in `~/Library/Application Support/candybar-manager/secrets.json` (Connections → SoundCloud); every SoundCloud run uses it unless given `--no-email` |
 | Library config the app shares | `~/Library/Application Support/candybar-manager/config.json` (`libraryRoot`, `organizeSourceDir`) |
 
 ## When something breaks

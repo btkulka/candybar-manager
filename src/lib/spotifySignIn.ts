@@ -99,7 +99,7 @@ export async function getPlaylistTracksAny(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (webError) throw new Error(`${msg} (and through the Spotify sign-in: ${webError instanceof Error ? webError.message : String(webError)})`);
-    if (/private|not found/i.test(msg)) throw new Error(`${msg} Sign in to Spotify (Settings → Spotify) to read private playlists.`);
+    if (/private|not found/i.test(msg)) throw new Error(`${msg} Sign in to Spotify (Connections → Spotify) to read private playlists.`);
     throw err;
   }
 }

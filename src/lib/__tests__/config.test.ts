@@ -41,6 +41,32 @@ describe('config tutorialCompleted', () => {
   });
 });
 
+describe('config activeTab', () => {
+  beforeEach(async () => {
+    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'config-test-'));
+    configPath = path.join(tmp, 'config.json');
+    setSecretsPath(path.join(tmp, 'secrets.json'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmp, { recursive: true, force: true });
+  });
+
+  it('sends a saved page that no longer exists to the page that took it over', async () => {
+    for (const [saved, now] of [['health', 'library'], ['browse', 'library'], ['claude', 'soundcloud']]) {
+      await fs.writeFile(configPath, JSON.stringify({ activeTab: saved }));
+      expect((await readConfig(configPath)).activeTab, saved).toBe(now);
+    }
+  });
+
+  it('leaves the pages that still exist alone', async () => {
+    for (const page of ['library', 'source', 'upgrade', 'organize', 'usb-health', 'tools', 'restore', 'splice-recovery', 'soundcloud']) {
+      await fs.writeFile(configPath, JSON.stringify({ activeTab: page }));
+      expect((await readConfig(configPath)).activeTab).toBe(page);
+    }
+  });
+});
+
 describe('config secrets and recovery', () => {
   let secretsPath: string;
   beforeEach(async () => {

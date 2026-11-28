@@ -14,7 +14,7 @@ import { addConversionTask, updateConversionTask } from './activity';
 import {
   showToast, setStatus, escapeHtml, icons, formatDuration, showContextMenu,
   openTagEditor, getErrorMessage, plural, trapDialogFocus, captureFocusReturn,
-  requestOpenSettings, requestOpenSetup,
+  requestOpenSettings, requestOpenSetup, navigateTo,
   checkSpotifyConnection as checkSpotifyConnectionFn,
   signInToSpotifyFlow,
   checkSoundCloudConnection as checkSoundCloudConnectionFn
@@ -963,7 +963,7 @@ function renderGuide(counts: Map<string, number>): void {
 
 function runProblemFix(code: string): void {
   if (code === 'LOSSY_FORMAT' || code === 'LOW_BITRATE') {
-    document.querySelector<HTMLElement>('.nav-link[data-page="upgrade"]')?.click();
+    void navigateTo('upgrade');
     return;
   }
   // Show the tracks the fix works through, then start it.

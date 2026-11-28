@@ -459,8 +459,16 @@ let _pages: NodeListOf<Element> | null = null;
 let _toastContainer: HTMLDivElement | null = null;
 
 function getStatusText() { return _statusText ??= document.querySelector<HTMLSpanElement>('.status-text'); }
-// Only page links: the side nav footer reuses .nav-link for Setup/Tour/Settings.
-function getNavLinks() { return _navLinks ??= document.querySelectorAll('.nav-link[data-page]'); }
+// Anything that opens a page: side nav links, a group's tabs, a "back to Tools"
+// link, a tool card's button. (The side nav footer's Setup/Tour/Settings links
+// have neither attribute.)
+function getNavLinks() {
+  if (!_navLinks) {
+    mountSubnavs();
+    _navLinks = document.querySelectorAll('button[data-page], button[data-page-group]');
+  }
+  return _navLinks;
+}
 function getPages() { return _pages ??= document.querySelectorAll('.page'); }
 function getToastContainer() { return _toastContainer ??= document.getElementById('toast-container') as HTMLDivElement; }
 
@@ -957,13 +965,69 @@ export function showContextMenu(x: number, y: number, items: ContextMenuItem[]) 
 }
 
 // ========== Page Navigation ==========
+//
+// The side nav has four links. Two of them stand for more than one page:
+// "Get music" is a group of pages with tabs across the top of each, and
+// "Tools" is a page whose cards open pages of their own.
+
+/** Pages that share one side nav link, in tab order. */
+const PAGE_GROUPS: Record<string, readonly string[]> = {
+  'get-music': ['source', 'upgrade', 'soundcloud', 'organize'],
+};
+/** Pages opened from another page, whose side nav link they light up. */
+const PAGE_PARENT: Record<string, string> = {
+  restore: 'tools',
+  'splice-recovery': 'tools',
+};
+const FALLBACK_PAGE = 'library';
+
+/** The group's page last on screen, so its side nav link goes back to it. */
+const lastInGroup = new Map<string, string>();
+
+function groupOf(page: string): string | undefined {
+  return Object.keys(PAGE_GROUPS).find((g) => PAGE_GROUPS[g].includes(page));
+}
+
+/** Put each group's tabs at the top of its pages (one <template id="subnav-…">
+ *  in index.html, copied so every page carries its own). */
+function mountSubnavs(): void {
+  for (const [group, pages] of Object.entries(PAGE_GROUPS)) {
+    const template = document.getElementById(`subnav-${group}`) as HTMLTemplateElement | null;
+    if (!template) continue;
+    for (const key of pages) {
+      const page = document.getElementById(`page-${key}`);
+      if (page && !page.querySelector(':scope > .subnav')) page.prepend(template.content.cloneNode(true));
+    }
+  }
+}
+
+/** The page a group's side nav link opens: the one last used, when it can
+ *  still be opened (Upgrade quality goes away with Rekordbox off). */
+function groupLanding(group: string): string {
+  const pages = PAGE_GROUPS[group] ?? [];
+  const usable = (key: string) => {
+    const tab = document.querySelector<HTMLElement>(`.subnav-link[data-page="${key}"]`);
+    return !!document.getElementById(`page-${key}`) && (!tab || getComputedStyle(tab).display !== 'none');
+  };
+  const last = lastInGroup.get(group);
+  return (last && usable(last) ? last : pages.find(usable)) ?? FALLBACK_PAGE;
+}
 
 export function setActiveTab(targetPage: string) {
-  getNavLinks().forEach((l) => {
-    l.classList.remove('active');
-    if ((l as HTMLButtonElement).dataset.page === targetPage) {
-      l.classList.add('active');
-    }
+  // A page that no longer exists (an old saved tab) would leave nothing on screen.
+  if (!document.getElementById(`page-${targetPage}`)) targetPage = FALLBACK_PAGE;
+  const group = groupOf(targetPage);
+  if (group) lastInGroup.set(group, targetPage);
+  const parent = PAGE_PARENT[targetPage];
+
+  getNavLinks().forEach((el) => {
+    const l = el as HTMLButtonElement;
+    const active = l.dataset.pageGroup
+      ? l.dataset.pageGroup === group
+      : l.dataset.page === targetPage || (l.classList.contains('nav-link') && l.dataset.page === parent);
+    l.classList.toggle('active', active);
+    if (active) l.setAttribute('aria-current', 'page');
+    else l.removeAttribute('aria-current');
   });
 
   const wasActive = document.querySelector('.page.active')?.id;
@@ -1155,7 +1219,8 @@ function updateConnectionsSummary(): void {
 }
 
 /** Open and close the Connections panel; a click on a service runs its own
- *  action (re-check, or Settings for the stores) and closes the panel. */
+ *  action (re-check, or the Connections dialog for the stores) and closes the
+ *  panel. "Accounts and sign-ins…" opens that dialog (settings.ts). */
 export function initConnections(): void {
   const wrap = document.getElementById('connections');
   const toggle = document.getElementById('connections-toggle');
@@ -1168,6 +1233,10 @@ export function initConnections(): void {
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   panel.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.service-status')) setOpen(false);
+  });
+  document.getElementById('connections-manage')?.addEventListener('click', () => {
+    setOpen(false);
+    requestOpenSettings('connections');
   });
   document.addEventListener('click', (e) => {
     if (!panel.hidden && !wrap.contains(e.target as Node)) setOpen(false);
@@ -1287,12 +1356,12 @@ export async function checkStoreConnections(showToasts = false) {
       if (statuses.qobuz) {
         showToast('success', 'Qobuz is connected', qobuzConnectedCount > 1 ? `${qobuzConnectedCount} accounts are signed in.` : 'You\'re signed in.');
       } else {
-        showToast('warning', 'Qobuz isn\'t connected', qobuzAccountCount > 0 ? 'Sign in again from Settings → Qobuz.' : 'Add your Qobuz account in Settings.');
+        showToast('warning', 'Qobuz isn\'t connected', qobuzAccountCount > 0 ? 'Sign in again from Connections → Qobuz.' : 'Add your Qobuz account in Connections, at the top right.');
       }
       if (statuses.beatport) {
         showToast('success', 'Beatport is connected', beatportConnectedCount > 1 ? `${beatportConnectedCount} accounts are signed in.` : 'You\'re signed in.');
       } else {
-        showToast('warning', 'Beatport isn\'t connected', beatportAccountCount > 0 ? 'Sign in again from Settings → Beatport.' : 'Add your Beatport account in Settings.');
+        showToast('warning', 'Beatport isn\'t connected', beatportAccountCount > 0 ? 'Sign in again from Connections → Beatport.' : 'Add your Beatport account in Connections, at the top right.');
       }
     }
   } catch (err) {
@@ -1934,21 +2003,25 @@ function tagEditorRenderArtSuggestions() {
 
 // ========== Page Navigation ==========
 
+/** Open a page as a click on its link would, and remember it for next launch. */
+export async function navigateTo(targetPage: string): Promise<void> {
+  setActiveTab(targetPage);
+
+  // Merge-write just this key: a full getConfig → setConfig here could
+  // overwrite a Settings or tour save that landed in between.
+  try {
+    await window.candybar.updateConfig({ activeTab: targetPage });
+  } catch (err) {
+    console.error('[Navigation] saving activeTab failed:', err);
+  }
+}
+
 export function initNavigation() {
-  getNavLinks().forEach((link) => {
-    link.addEventListener('click', async () => {
-      const targetPage = (link as HTMLButtonElement).dataset.page;
-      if (!targetPage) return;
-
-      setActiveTab(targetPage);
-
-      // Merge-write just this key: a full getConfig → setConfig here could
-      // overwrite a Settings or tour save that landed in between.
-      try {
-        await window.candybar.updateConfig({ activeTab: targetPage });
-      } catch (err) {
-        console.error('[Navigation] saving activeTab failed:', err);
-      }
+  getNavLinks().forEach((el) => {
+    const link = el as HTMLButtonElement;
+    link.addEventListener('click', () => {
+      const targetPage = link.dataset.pageGroup ? groupLanding(link.dataset.pageGroup) : link.dataset.page;
+      if (targetPage) void navigateTo(targetPage);
     });
   });
 }

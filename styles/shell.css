@@ -724,3 +724,113 @@ html, body { height: 100%; overflow: clip; }
 .btn-danger-text { color: var(--danger); }
 .btn-danger-text:hover { color: var(--danger); border-color: var(--danger); }
 .profile-error { color: var(--danger); }
+
+/* ===== A side nav group's tabs =====
+   "Get music" is four pages under one side nav link. Each carries this row of
+   tabs at its top (index.html's subnav-get-music template, copied in by
+   shared.ts mountSubnavs). */
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: calc(-1 * var(--space-md)) 0 var(--space-2xl);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.subnav-link {
+  position: relative;
+  min-height: var(--control-h);
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--fx-base) var(--fx-ease), background-color var(--fx-base) var(--fx-ease);
+}
+.subnav-link:hover { color: var(--text-primary); background: var(--bg-surface); }
+.subnav-link.active { color: var(--text-primary); }
+.subnav-link::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform var(--fx-base) var(--fx-spring);
+  pointer-events: none;
+}
+.subnav-link.active::after { transform: scaleX(1); }
+
+/* A page opened from Tools: its group name is the way back. */
+.page-eyebrow.page-back {
+  appearance: none;
+  padding: 0;
+  gap: 2px;
+  font-family: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.page-eyebrow.page-back::before { content: none; }
+.page-back svg { width: 14px; height: 14px; }
+.page-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Rekordbox off (Settings → "I use Rekordbox"): the ways in to its pages go. */
+body.no-rekordbox [data-needs-rekordbox] { display: none !important; }
+
+/* ===== Tools page ===== */
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-lg); margin-bottom: var(--space-xl); }
+.tool-card { display: flex; flex-direction: column; gap: var(--space-md); margin: 0; }
+.tool-card-head { display: flex; gap: var(--space-md); align-items: flex-start; }
+.tool-card-head h3 { margin: 0 0 4px; font-size: var(--fs-h3); font-weight: 600; }
+.tool-card-icon { flex-shrink: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-muted); color: var(--accent); }
+.tool-card-icon svg { width: 18px; height: 18px; }
+.tool-card-actions { display: flex; justify-content: flex-end; margin-top: auto; }
+.tool-repair-status { margin: 0 0 var(--space-md); font-size: var(--fs-small); color: var(--text-secondary); }
+.tool-repair-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.tool-repair-list { max-height: 200px; overflow-y: auto; margin-top: var(--space-md); font-size: var(--fs-small); color: var(--text-secondary); }
+.tool-repair-list:empty { display: none; }
+.tool-repair-list > div + div { margin-top: var(--space-sm); }
+.tool-repair-resync {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+.tool-repair-resync > div { min-width: 0; }
+.tool-repair-resync strong { font-size: var(--fs-body); font-weight: 600; }
+.tool-repair-resync .card-desc { margin-top: 4px; }
+.tool-repair-resync > button { flex-shrink: 0; }
+
+/* ===== Settings and Connections: one dialog, two faces (settings.ts) =====
+   The gear shows the "settings" tabs; the Connections panel shows the
+   "connections" ones. */
+#settings-modal[data-mode="settings"] .settings-nav-item[data-group="connections"],
+#settings-modal[data-mode="connections"] .settings-nav-item[data-group="settings"] { display: none; }
+
+/* The Connections panel's way in to that dialog */
+.connections-manage {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 8px 6px;
+  font-family: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-align: left;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.connections-manage:hover { color: var(--text-primary); }

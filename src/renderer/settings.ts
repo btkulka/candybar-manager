@@ -74,14 +74,9 @@ export function setRekordboxEnabled(enabled: boolean): void {
 }
 
 export function applyRekordboxVisibility(enabled: boolean): void {
-  const restoreNav = document.getElementById('nav-restore');
-  if (restoreNav) restoreNav.style.display = enabled ? '' : 'none';
-
-  const upgradeNav = document.getElementById('nav-upgrade');
-  if (upgradeNav) upgradeNav.style.display = enabled ? '' : 'none';
-
-  const sectionLabel = document.getElementById('nav-section-rekordbox');
-  if (sectionLabel) sectionLabel.style.display = enabled ? '' : 'none';
+  // Upgrade quality's tab, the Restore card and Rekordbox repair on Tools are
+  // marked data-needs-rekordbox; the stylesheet hides them with this class.
+  document.body.classList.toggle('no-rekordbox', !enabled);
 
   const settingsNavItem = document.getElementById('settings-nav-rekordbox');
   if (settingsNavItem) settingsNavItem.style.display = enabled ? '' : 'none';
@@ -104,22 +99,76 @@ export function applyRekordboxVisibility(enabled: boolean): void {
   }
 }
 
+// One dialog, two faces. The gear opens it as Settings (folders, profiles,
+// Rekordbox); the top bar's Connections panel opens it as Connections
+// (Spotify, SoundCloud, Qobuz, Beatport). Each tab's data-group says which
+// face it belongs to, and the stylesheet hides the other face's tabs.
+type SettingsMode = 'settings' | 'connections';
+
+const MODE_COPY: Record<SettingsMode, { title: string; subtitle: string; first: string }> = {
+  settings: {
+    title: 'Settings',
+    subtitle: 'Folders, profiles and Rekordbox. Folder changes save straight away; the rest when you press Save changes.',
+    first: 'library',
+  },
+  connections: {
+    title: 'Connections',
+    subtitle: 'Spotify, SoundCloud and your store accounts, and what download pages ask for. Sign-ins save straight away; the rest when you press Save changes.',
+    first: 'spotify',
+  },
+};
+
+function modeOfSection(sectionKey: string): SettingsMode {
+  const item = settingsModal?.querySelector<HTMLElement>(`.settings-nav-item[data-target="${sectionKey}"]`);
+  return item?.dataset.group === 'connections' ? 'connections' : 'settings';
+}
+
+function activateSection(sectionKey: string): void {
+  const nav = settingsModal?.querySelector<HTMLElement>('.settings-nav');
+  const sectionsRoot = settingsModal?.querySelector<HTMLElement>('.settings-sections');
+  if (!nav || !sectionsRoot) return;
+  for (const item of nav.querySelectorAll<HTMLButtonElement>('.settings-nav-item')) {
+    item.classList.toggle('is-active', item.dataset.target === sectionKey);
+  }
+  for (const section of sectionsRoot.querySelectorAll<HTMLElement>('.settings-section')) {
+    section.classList.toggle('is-active', section.dataset.section === sectionKey);
+  }
+  sectionsRoot.scrollTop = 0;
+  syncSettingsTabs();
+}
+
+/** Show one face of the dialog, moving to its first tab when the open tab
+ *  belongs to the other face. */
+function setSettingsMode(mode: SettingsMode): void {
+  if (!settingsModal) return;
+  settingsModal.dataset.mode = mode;
+  const copy = MODE_COPY[mode];
+  const title = document.getElementById('settings-title');
+  if (title) title.textContent = copy.title;
+  const subtitle = settingsModal.querySelector<HTMLElement>('.modal-subtitle');
+  if (subtitle) subtitle.textContent = copy.subtitle;
+  settingsModal.querySelector('.settings-nav')?.setAttribute('aria-label', `${copy.title} sections`);
+  closeSettingsBtn?.setAttribute('aria-label', `Close ${copy.title.toLowerCase()}`);
+  const active = settingsModal.querySelector<HTMLElement>('.settings-nav-item.is-active')?.dataset.target;
+  if (!active || modeOfSection(active) !== mode) activateSection(copy.first);
+}
+
+/** Open the dialog at a section, on the face that section belongs to.
+ *  'connections' opens the Connections face where it was last left. */
 export function openSettingsTo(sectionKey: string): void {
   if (!settingsModal) return;
-  showSettingsModal();
-  const nav = settingsModal.querySelector<HTMLElement>('.settings-nav');
-  const sectionsRoot = settingsModal.querySelector<HTMLElement>('.settings-sections');
-  if (nav && sectionsRoot) {
-    for (const item of nav.querySelectorAll<HTMLButtonElement>('.settings-nav-item')) {
-      item.classList.toggle('is-active', item.dataset.target === sectionKey);
-    }
-    for (const section of sectionsRoot.querySelectorAll<HTMLElement>('.settings-section')) {
-      section.classList.toggle('is-active', section.dataset.section === sectionKey);
-    }
-    sectionsRoot.scrollTop = 0;
+  if (sectionKey === 'connections') {
+    setSettingsMode('connections');
+  } else {
+    setSettingsMode(modeOfSection(sectionKey));
+    activateSection(sectionKey);
   }
-  syncSettingsTabs();
-  void refreshAccountConnectionStates();
+  showSettingsModal();
+  if (settingsModal.dataset.mode === 'connections') {
+    void refreshAccountConnectionStates();
+    void refreshSoundCloudSignIn();
+    void refreshSpotifySignIn();
+  }
 }
 
 function getFloatingConsole(): HTMLElement | null {
@@ -158,7 +207,7 @@ async function saveSupportReport(btn: HTMLButtonElement): Promise<void> {
 
 document.getElementById('settings-support-report')?.addEventListener('click', (e) => void saveSupportReport(e.currentTarget as HTMLButtonElement));
 
-/** Settings → SoundCloud's address boxes, by config key. */
+/** Connections → SoundCloud's address boxes, by config key. */
 const ADDRESS_FIELDS = [
   ['gateAddressLine1', 'setting-gate-addr-line1'], ['gateCity', 'setting-gate-addr-city'], ['gateRegion', 'setting-gate-addr-region'],
   ['gatePostcode', 'setting-gate-addr-postcode'], ['gateCountry', 'setting-gate-addr-country'],
@@ -616,7 +665,7 @@ async function saveSettings(): Promise<void> {
 
 // ========== Init ==========
 
-/** Settings → Spotify: who the account sign-in is, and the button to sign in. */
+/** Connections → Spotify: who the account sign-in is, and the button to sign in. */
 async function refreshSpotifySignIn(status?: import('../types').SpotifySignIn | null): Promise<void> {
   const text = document.getElementById('settings-spotify-signin-status');
   const btn = document.getElementById('settings-spotify-signin') as HTMLButtonElement | null;
@@ -647,10 +696,10 @@ export function initSettings(): void {
   document.addEventListener('spotify-sign-in-changed', (e) => void refreshSpotifySignIn((e as CustomEvent).detail));
   document.querySelector('.settings-nav-item[data-target="spotify"]')?.addEventListener('click', () => void refreshSpotifySignIn());
   void refreshSpotifySignIn();
+  setSettingsMode('settings');
   openSettingsBtn?.addEventListener('click', () => {
+    setSettingsMode('settings');
     showSettingsModal();
-    void refreshAccountConnectionStates();
-    void refreshSoundCloudSignIn();
   });
   document.getElementById('setting-soundcloud-sign-in')?.addEventListener('click', () => void signInSoundCloudFromSettings());
 
@@ -722,17 +771,7 @@ function initSettingsNav(): void {
 
   nav.addEventListener('click', (event) => {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>('.settings-nav-item');
-    if (!target) return;
-    const sectionKey = target.dataset.target;
-    if (!sectionKey) return;
-    for (const item of nav.querySelectorAll<HTMLButtonElement>('.settings-nav-item')) {
-      item.classList.toggle('is-active', item === target);
-    }
-    for (const section of sectionsRoot.querySelectorAll<HTMLElement>('.settings-section')) {
-      section.classList.toggle('is-active', section.dataset.section === sectionKey);
-    }
-    sectionsRoot.scrollTop = 0;
-    syncSettingsTabs();
+    if (target?.dataset.target) activateSection(target.dataset.target);
   });
 
   // Tablist keys: Up/Down move between the visible tabs and open them.

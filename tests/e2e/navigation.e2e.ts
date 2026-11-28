@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
-import { launchApp, LaunchedApp, NAV_PAGES } from './helpers';
+import { launchApp, LaunchedApp, NAV_PAGES, openNavPage } from './helpers';
 
 describe('navigation: each nav link activates its page', () => {
   let app: LaunchedApp;
@@ -12,11 +12,12 @@ describe('navigation: each nav link activates its page', () => {
     if (app) await app.close();
   });
 
-  for (const { key, pageId, nav } of NAV_PAGES) {
+  for (const entry of NAV_PAGES) {
+    const { key, pageId } = entry;
     test(`clicking nav[${key}] activates #${pageId}`, async () => {
       const errorsBefore = app.pageErrors.length;
 
-      await app.page.locator(nav).first().click({ timeout: 5000 });
+      await openNavPage(app.page, entry);
       await app.page.waitForTimeout(400);
 
       const activeOnPage = await app.page.evaluate((id) => {

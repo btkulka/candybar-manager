@@ -319,7 +319,7 @@ async function releaseSharedBrowsers(): Promise<void> {
   await (await launcherModule()).closeSharedBrowsers();
 }
 
-// Store accounts live in the app (Settings → Qobuz / Beatport): its own
+// Store accounts live in the app (Connections → Qobuz / Beatport): its own
 // per-account sessions, read without a window. These tools ask the running
 // app over its socket (lib/storeBridge.mjs → src/lib/storeBridge.ts), starting
 // it when it's closed, so a sign-in in the app counts here and one made here
@@ -462,7 +462,7 @@ tool(
 
 tool(
   'list_purchases',
-  'List tracks already purchased on Qobuz and/or Beatport, across every account signed in to Track Lab (Settings → Qobuz / Beatport). Runs in the Track Lab app, which is started if it is closed; no browser window. An account that couldn\'t be read is reported as such rather than counted as owning nothing — an empty result and a signed-out account are very different answers.',
+  'List tracks already purchased on Qobuz and/or Beatport, across every account signed in to Track Lab (Connections → Qobuz / Beatport). Runs in the Track Lab app, which is started if it is closed; no browser window. An account that couldn\'t be read is reported as such rather than counted as owning nothing — an empty result and a signed-out account are very different answers.',
   {
     source: z.enum(['qobuz', 'beatport', 'both']).default('both').describe('Which store(s) to read'),
     hoursAgo: z.number().optional().describe('Only return purchases from the last N hours (purchases without a date are kept)'),
@@ -713,9 +713,9 @@ tool(
     dropLossy: z.boolean().optional().describe('Delete lossy files (MP3 etc.) the moment they arrive instead of keeping them under lossy/; the ledger still remembers them so the gate is not walked again'),
     dest: z.string().optional().describe('Folder for downloaded files (default: <organizeSourceDir>)'),
     assistSeconds: z.number().optional().describe('When a gate stalls, wait this long for the user to finish it in the Chrome window (default 0 = record it and move on)'),
-    email: z.string().optional().describe('Email address to give gates that demand one. Defaults to the one the user saved in Track Lab\'s Settings → SoundCloud (saving it is their go-ahead for every run); with none saved and none given, email gates are skipped'),
+    email: z.string().optional().describe('Email address to give gates that demand one. Defaults to the one the user saved in Track Lab\'s Connections → SoundCloud (saving it is their go-ahead for every run); with none saved and none given, email gates are skipped'),
     scActions: z.string().optional().describe('Account actions a gate may perform for real: "follow,like,comment" (default), add "repost" to allow reposts, or "none"'),
-    comment: z.string().optional().describe('Comment text for gates that ask for one, for this run only (default: the gateComment saved in Settings)'),
+    comment: z.string().optional().describe('Comment text for gates that ask for one, for this run only (default: the gateComment saved in Connections → SoundCloud)'),
     resume: z.string().optional().describe('Path of an earlier session JSON; its pending rows are fetched and gates that stalled are retried'),
   },
   async ({ user, set, limit, since, listOnly, noGates, dropLossy, dest, assistSeconds, email, scActions, comment, resume }) => oneAtATime(async () => {

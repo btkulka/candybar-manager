@@ -50,7 +50,16 @@
           <div class="profile-menu" id="profile-menu" role="menu" aria-label="Profiles" hidden></div>
         </div>
         <nav class="topbar-nav">
-          <div class="nav-section-label">Your library</div>
+          <!-- Get music is four pages under one link: the tabs at the top of each
+               (the subnav-get-music template below) move between them. -->
+          <button class="nav-link" data-page-group="get-music" data-tooltip-pos="right" data-tooltip="See what a playlist is missing, buy or download it in full quality, and file it into your library">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Get music</span>
+          </button>
           <button class="nav-link active" data-page="library" data-tooltip-pos="right" data-tooltip="Everything in your collection: what's ready to play, what needs a fix, and any drives plugged in">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 18V5l12-2v13"/>
@@ -59,34 +68,7 @@
             </svg>
             <span>Library</span>
           </button>
-          <button class="nav-link" data-page="organize" data-tooltip-pos="right" data-tooltip="Move new downloads into your library, one folder per artist">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-            </svg>
-            <span>Sort new music</span>
-          </button>
-
-          <div class="nav-section-label">Get music</div>
-          <button class="nav-link" data-page="source" data-tooltip-pos="right" data-tooltip="Add a playlist to see which tracks you don't have yet, and where to buy them in full quality">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"/>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              <line x1="11" y1="8" x2="11" y2="14"/>
-              <line x1="8" y1="11" x2="14" y2="11"/>
-            </svg>
-            <span>Find &amp; buy</span>
-          </button>
-          <button class="nav-link" id="nav-upgrade" data-page="upgrade" data-tooltip-pos="right" data-tooltip="Swap the MP3s and streaming tracks in a Rekordbox playlist for full-quality files, keeping your cue points">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="16 12 12 8 8 12"/>
-              <line x1="12" y1="16" x2="12" y2="8"/>
-            </svg>
-            <span>Upgrade quality</span>
-          </button>
-
-          <div class="nav-section-label">Before a gig</div>
-          <button class="nav-link" data-page="usb-health" data-tooltip-pos="right" data-tooltip="Make sure everything on a USB stick will play on Pioneer CDJs and XDJs">
+          <button class="nav-link" data-page="usb-health" data-tooltip-pos="right" data-tooltip="Before a gig: make sure everything on a USB stick will play on Pioneer CDJs and XDJs">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="6" y="10" width="12" height="10" rx="1"/>
               <path d="M9 10V7h6v3"/>
@@ -95,30 +77,11 @@
             </svg>
             <span>Check a USB</span>
           </button>
-
-          <div class="nav-section-label">Fix &amp; recover</div>
-          <button class="nav-link" id="nav-restore" data-page="restore" data-tooltip-pos="right" data-tooltip="Get a lost library back from a Rekordbox backup, your USB sticks and past purchases">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 12a9 9 0 1 0 3-6.7"/>
-              <path d="M3 3v6h6"/>
-            </svg>
-            <span>Restore library</span>
-          </button>
-          <button class="nav-link" id="nav-splice-recovery" data-page="splice-recovery" data-tooltip-pos="right" data-tooltip="Download the Splice samples an Ableton project can't find, back into place">
+          <button class="nav-link" data-page="tools" data-tooltip-pos="right" data-tooltip="The jobs you rarely need: restore a lost library, recover an Ableton project's Splice samples">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12c2-4 6-4 8 0s6 4 8 0"/>
-              <circle cx="3" cy="12" r="1.5" fill="currentColor"/>
-              <circle cx="21" cy="12" r="1.5" fill="currentColor"/>
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
             </svg>
-            <span>Splice samples</span>
-          </button>
-
-          <div class="nav-section-label">Assistant</div>
-          <button class="nav-link" data-page="claude" data-tooltip-pos="right" data-tooltip="Let Claude run a job with Track Lab's own skills: source a playlist, upgrade a Rekordbox playlist to lossless, or fetch SoundCloud free downloads. Ask Claude anything from the round button at the bottom right.">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>
-            </svg>
-            <span>Claude skills</span>
+            <span>Tools</span>
           </button>
         </nav>
 
@@ -140,7 +103,7 @@
             </svg>
             <span>Take the tour</span>
           </button>
-          <button class="nav-link" id="open-settings" data-tooltip-pos="right" data-tooltip="Folders, Rekordbox, Spotify and store accounts">
+          <button class="nav-link" id="open-settings" data-tooltip-pos="right" data-tooltip="Folders, profiles and Rekordbox. Sign-ins are under Connections, at the top right.">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -201,7 +164,7 @@
           <!-- Connections: one summary button ("All connected" / "2 need attention");
                the per-service rows live in its panel. -->
           <div class="connections" id="connections">
-            <button type="button" class="connections-toggle" id="connections-toggle" aria-expanded="false" aria-controls="connections-panel" data-tooltip-pos="bottom" data-tooltip="Spotify, SoundCloud, Qobuz and Beatport: see what's connected and sign in">
+            <button type="button" class="connections-toggle" id="connections-toggle" aria-expanded="false" aria-controls="connections-panel" data-tooltip-pos="bottom" data-tooltip="Spotify, SoundCloud, Qobuz and Beatport: see what's connected, sign in and manage your accounts">
               <span class="connections-dot" aria-hidden="true"></span>
               <span class="connections-label" id="connections-label">Checking connections…</span>
               <svg class="connections-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
@@ -241,6 +204,7 @@
             <span class="beatport-status-text sr-only"></span>
           </button>
               <p class="connections-panel-foot">Click one to sign in or check it again.</p>
+              <button type="button" class="connections-manage" id="connections-manage" data-tooltip-pos="bottom" data-tooltip="Every sign-in in one place: add or remove store accounts, Spotify's key, and what download pages ask for">Accounts and sign-ins…</button>
             </div>
           </div>
           <button type="button" class="topbar-btn topbar-update" id="check-updates" aria-label="Check for updates" data-tooltip-pos="bottom" data-tooltip="Check GitHub for a newer Track Lab" data-tooltip-disabled="Checking GitHub…">
@@ -261,11 +225,20 @@
 
       <!-- Main Content Area -->
       <main class="content">
+        <!-- Get music's tabs. shared.ts puts a copy at the top of each page named here. -->
+        <template id="subnav-get-music">
+          <nav class="subnav" aria-label="Get music">
+            <button type="button" class="subnav-link" data-page="source" data-tooltip="Add a playlist to see which tracks you don't have yet, and where to buy them in full quality">Find &amp; buy</button>
+            <button type="button" class="subnav-link" data-page="upgrade" data-needs-rekordbox data-tooltip="Swap the MP3s and streaming tracks in a Rekordbox playlist for full-quality files, keeping your cue points">Upgrade quality</button>
+            <button type="button" class="subnav-link" data-page="soundcloud" data-tooltip="Fetch the free downloads from your SoundCloud likes or a set">SoundCloud downloads</button>
+            <button type="button" class="subnav-link" data-page="organize" data-tooltip="Move new downloads into your library, one folder per artist">Sort new music</button>
+          </nav>
+        </template>
         <!-- Sort new music (Organize by artist) -->
         <div class="page active" id="page-organize">
           <header class="page-header">
             <div class="page-header-text">
-              <p class="page-eyebrow">Your library</p>
+              <p class="page-eyebrow">Get music</p>
               <h2>Sort new music</h2>
               <p>Move new downloads into your library, one folder per artist. Nothing goes into your library until you say so.</p>
             </div>
@@ -1094,7 +1067,7 @@
         <div class="page" id="page-restore">
           <header class="page-header">
             <div class="page-header-text">
-              <p class="page-eyebrow">Fix &amp; recover</p>
+              <button type="button" class="page-eyebrow page-back" data-page="tools" data-tooltip="Back to Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Tools</button>
               <h2>Restore a lost library</h2>
               <p>Track Lab works out what's missing from a Rekordbox backup and gets it back from your USB sticks and store purchases. Your library and Rekordbox stay as they are.</p>
             </div>
@@ -1378,7 +1351,7 @@
         <div class="page" id="page-splice-recovery">
           <header class="page-header">
             <div class="page-header-text">
-              <p class="page-eyebrow">Fix &amp; recover</p>
+              <button type="button" class="page-eyebrow page-back" data-page="tools" data-tooltip="Back to Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Tools</button>
               <h2>Recover Splice samples</h2>
               <p>Ableton project missing sounds? Track Lab finds them on Splice and downloads them back into place.</p>
             </div>
@@ -1541,81 +1514,85 @@
         </div>
         <!-- ===== END SPLICE RECOVERY PAGE ===== -->
 
-        <!-- ===== CLAUDE SKILLS PAGE (src/renderer/claude.ts, styles/claude.css) =====
-             Jobs Claude runs with Track Lab's own skills (claude-plugin/). Ask
-             Claude itself is the round button and its chat drawer, below the layout. -->
-        <div class="page" id="page-claude">
+        <!-- ===== TOOLS PAGE: the jobs you rarely need. Restore and Splice are their
+             own pages, opened from here; the Rekordbox repair buttons are
+             settings.ts initRekordboxButtons. ===== -->
+        <div class="page" id="page-tools">
           <header class="page-header">
             <div class="page-header-text">
-              <p class="page-eyebrow">Assistant</p>
-              <h2>Claude skills</h2>
-              <p>Pick a job and Claude runs it with Track Lab's own skills, the same ones it uses in a terminal. It runs on your Claude subscription, and it can't buy, delete or download anything without you.</p>
-            </div>
-            <div class="page-header-actions">
-              <button type="button" class="btn-ghost btn-sm" data-claude-open="settings" data-tooltip="Claude's connection and model live in the Ask Claude chat" data-tooltip-pos="bottom">Claude settings</button>
+              <p class="page-eyebrow">Tools</p>
+              <h2>Fix and recover</h2>
+              <p>The jobs you rarely need: getting a lost library back, and finding the Splice samples an Ableton project is missing.</p>
             </div>
           </header>
 
-          <ol class="how-steps" data-how="claude" aria-label="How it works">
-            <li><span class="how-step-num">1</span><div><strong>Connect Claude</strong><span>Open Ask Claude (bottom right) and sign in once. Jobs use your plan, not extra credits.</span></div></li>
-            <li><span class="how-step-num">2</span><div><strong>Pick a skill</strong><span>Source a playlist, upgrade a Rekordbox playlist, or get SoundCloud downloads.</span></div></li>
-            <li><span class="how-step-num">3</span><div><strong>Read what Claude found</strong><span>Its notes land on each track. You tick, buy and download.</span></div></li>
-            <button type="button" class="how-steps-close" aria-label="Hide these steps" data-tooltip="Hide these steps">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </ol>
-
-          <div class="skill-grid" role="list" aria-label="Claude skills">
-            <section class="card skill-card" role="listitem" id="skill-source">
-              <div class="skill-card-head">
-                <span class="skill-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-                <div><h3>Source a playlist</h3><p class="card-desc">What's missing from your library, and the full-quality copy to get. Track Lab checks it, then Claude reviews every match: tracks you already have, wrong records, other versions.</p></div>
+          <div class="tool-grid" role="list" aria-label="Tools">
+            <section class="card tool-card" role="listitem" data-needs-rekordbox>
+              <div class="tool-card-head">
+                <span class="tool-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg></span>
+                <div><h3>Restore a lost library</h3><p class="card-desc">Get a lost library back from a Rekordbox backup, your USB sticks and what you've bought on Beatport and Qobuz. Your library and Rekordbox stay as they are.</p></div>
               </div>
-              <div class="skill-card-form">
-                <div class="skill-source-field">
-                  <input type="text" id="skill-source-link" placeholder="Search Spotify playlists, or paste a Spotify or SoundCloud link" autocomplete="off" spellcheck="false" aria-label="Search Spotify playlists, or paste a playlist link" />
-                  <div class="buy-search" id="skill-source-search"></div>
-                </div>
-                <div class="skill-card-actions">
-                  <button type="button" class="btn-ghost btn-sm" id="skill-source-csv" data-tooltip="Use a spreadsheet (CSV) instead, like an Exportify export">Use a spreadsheet…</button>
-                  <button type="button" class="btn-primary btn-sm" id="skill-source-run">Source it</button>
-                </div>
-                <p class="field-help" id="skill-source-help"></p>
+              <div class="tool-card-actions">
+                <button type="button" class="btn-secondary btn-sm" data-page="restore">Restore a library</button>
               </div>
-              <p class="skill-card-foot">Results land in Find &amp; buy. Nothing goes in a cart until you add it.</p>
             </section>
-            <section class="card skill-card" role="listitem" id="skill-upgrade">
-              <div class="skill-card-head">
-                <span class="skill-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12 12 8 16 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg></span>
-                <div><h3>Upgrade a Rekordbox playlist</h3><p class="card-desc">Lossless copies of its MP3s and streams, free first. Track Lab checks the playlist, then Claude makes sure every copy is the same cut as yours, since your cue points depend on it.</p></div>
+            <section class="card tool-card" role="listitem">
+              <div class="tool-card-head">
+                <span class="tool-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c2-4 6-4 8 0s6 4 8 0"/><circle cx="3" cy="12" r="1.5" fill="currentColor"/><circle cx="21" cy="12" r="1.5" fill="currentColor"/></svg></span>
+                <div><h3>Recover Splice samples</h3><p class="card-desc">Ableton project missing sounds? Track Lab finds them on Splice and downloads them back into place.</p></div>
               </div>
-              <div class="skill-card-form">
-                <select id="skill-upgrade-playlist" aria-label="Rekordbox playlist"><option value="">Reading your Rekordbox playlists…</option></select>
-                <div class="skill-card-actions">
-                  <button type="button" class="btn-primary btn-sm" id="skill-upgrade-run" disabled>Upgrade it</button>
-                </div>
+              <div class="tool-card-actions">
+                <button type="button" class="btn-secondary btn-sm" data-page="splice-recovery">Recover samples</button>
               </div>
-              <p class="skill-card-foot">Results land in Upgrade quality. Downloads and swaps wait for you.</p>
-            </section>
-            <section class="card skill-card" role="listitem" id="skill-soundcloud">
-              <div class="skill-card-head">
-                <span class="skill-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-                <div><h3>SoundCloud downloads</h3><p class="card-desc">The free downloads from your likes or a set, full-quality files only. Then Claude says what landed and what needs you.</p></div>
-              </div>
-              <div class="skill-card-form">
-                <div class="skill-card-actions">
-                  <button type="button" class="btn-primary btn-sm" id="skill-soundcloud-open">Set up a run</button>
-                </div>
-              </div>
-              <p class="skill-card-foot">A Chrome window opens while it works.</p>
             </section>
           </div>
+
+          <!-- Rekordbox repair: advanced tools, off unless Settings → "Show advanced tools" is on -->
+          <section class="card tool-repair" id="tools-rekordbox-repair" data-advanced data-needs-rekordbox>
+            <div class="card-header">
+              <div>
+                <h3>Rekordbox repair</h3>
+                <p class="card-desc">Checks and rebuilds Track Lab's own track list from the Rekordbox backup file (.xml) chosen in Settings → Rekordbox. Rekordbox itself and your music files aren't touched.</p>
+              </div>
+            </div>
+            <p class="tool-repair-status" id="rekordbox-status">Nothing checked yet.</p>
+            <div class="tool-repair-actions">
+              <button class="btn-secondary btn-sm" id="rekordbox-scan-btn" data-tooltip="List tracks Rekordbox knows about whose files can't be found. Nothing is changed.">Scan Missing</button>
+              <button class="btn-secondary btn-sm" id="rekordbox-import-btn" data-tooltip="Copy track details from Rekordbox into this app's library list. Your files aren't changed.">Import to Library</button>
+            </div>
+            <div id="rekordbox-missing-list" class="tool-repair-list"></div>
+            <div class="tool-repair-resync">
+              <div>
+                <strong>Resync from Rekordbox</strong>
+                <p class="card-desc">Wipe the local <strong>Candybar database</strong> (<code>candybar.db</code>) for the current library root and rebuild it from rekordbox's <code>export.xml</code>. Does <strong>not</strong> touch rekordbox's own <code>master.db</code>. Useful when stale paths from an old drive are polluting matches. Ignores, dismissed duplicates, and download history are preserved.</p>
+              </div>
+              <button class="btn-danger btn-sm" id="rekordbox-resync-btn" data-tooltip="Clear this app's track list and rebuild it from the XML. You'll confirm first.">Clear and Rebuild…</button>
+            </div>
+          </section>
+        </div>
+        <!-- ===== END TOOLS PAGE ===== -->
+
+        <!-- ===== SOUNDCLOUD DOWNLOADS PAGE (src/renderer/claude.ts, styles/claude.css) =====
+             A Get music page: the free downloads from likes or a set, fetched by
+             Track Lab and summed up by Claude. Ask Claude itself is the round
+             button and its chat drawer, below the layout. -->
+        <div class="page" id="page-soundcloud">
+          <header class="page-header">
+            <div class="page-header-text">
+              <p class="page-eyebrow">Get music</p>
+              <h2>Get free SoundCloud downloads</h2>
+              <p>Track Lab fetches the free downloads from your likes or a set and keeps only full-quality files. Then Claude checks what landed and what needs you.</p>
+            </div>
+            <div class="page-header-actions">
+              <button type="button" class="btn-ghost btn-sm" data-claude-open="settings" data-tooltip="This runs on your Claude subscription. Claude's connection and model live in the Ask Claude chat." data-tooltip-pos="bottom">Claude settings</button>
+            </div>
+          </header>
 
           <section class="card" id="claude-sc-card">
             <div class="card-header">
               <div>
-                <h3>SoundCloud downloads</h3>
-                <p class="card-desc">Track Lab fetches the free downloads from your likes or a set and keeps only full-quality files. Then Claude checks what landed and what needs you. A Chrome window opens while it works.</p>
+                <h3>Likes or a set</h3>
+                <p class="card-desc">A Chrome window opens while it works. What lands is ready for Sort new music.</p>
               </div>
             </div>
             <div class="fields">
@@ -1642,7 +1619,7 @@
                   <div class="field">
                     <label for="claude-sc-email">Email for download gates</label>
                     <input type="email" id="claude-sc-email" placeholder="you@example.com" />
-                    <span class="field-help">Many gates ask for one. It's only typed into gates that ask, never sent anywhere else. Starts with the one saved in Settings → SoundCloud; clear it to skip email gates this time.</span>
+                    <span class="field-help">Many gates ask for one. It's only typed into gates that ask, never sent anywhere else. Starts with the one saved in Connections → SoundCloud; clear it to skip email gates this time.</span>
                   </div>
                   <label class="claude-check"><input type="checkbox" id="claude-sc-list-only" /><span><strong>Only list them</strong><span>See what's free without downloading anything.</span></span></label>
                   <label class="claude-check"><input type="checkbox" id="claude-sc-drop-lossy" /><span><strong>Delete compressed files right away</strong><span>MP3s aren't kept. Otherwise they're set aside in a "lossy" folder for you to decide.</span></span></label>
@@ -1907,7 +1884,7 @@
         <div class="modal-header">
           <div>
             <h3 id="settings-title">Settings</h3>
-            <p class="modal-subtitle">Folders, Rekordbox, Spotify, SoundCloud and your store accounts. Folder and account changes save straight away; the rest when you press Save changes.</p>
+            <p class="modal-subtitle">Folders, profiles and Rekordbox. Folder changes save straight away; the rest when you press Save changes.</p>
           </div>
           <button class="btn-icon modal-close" id="close-settings" aria-label="Close settings" data-tooltip="Close">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1917,14 +1894,16 @@
         </div>
         <div class="modal-body settings-modal-body">
           <aside class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
-            <button type="button" class="settings-nav-item is-active" data-target="library" role="tab" data-tooltip="Your music folders and general options" data-tooltip-pos="right">Folders &amp; general</button>
-            <button type="button" class="settings-nav-item" data-target="profiles" role="tab" data-tooltip="One profile per person: their folders, accounts and downloads" data-tooltip-pos="right">Profiles</button>
-            <button type="button" class="settings-nav-item" id="settings-nav-rekordbox" data-target="rekordbox" role="tab" data-tooltip="Your Rekordbox collection, its backups and repair tools" data-tooltip-pos="right">Rekordbox</button>
-            <button type="button" class="settings-nav-item" data-target="console" role="tab" data-advanced data-tooltip="Live log of what the app is doing, for troubleshooting" data-tooltip-pos="right">Console</button>
-            <button type="button" class="settings-nav-item" data-target="spotify" role="tab" data-tooltip="Lets the app read Spotify playlists" data-tooltip-pos="right">Spotify</button>
-            <button type="button" class="settings-nav-item" data-target="qobuz" role="tab" data-tooltip="Sign in to Qobuz to search, buy and re-download" data-tooltip-pos="right">Qobuz</button>
-            <button type="button" class="settings-nav-item" data-target="beatport" role="tab" data-tooltip="Sign in to Beatport to search, buy and re-download" data-tooltip-pos="right">Beatport</button>
-            <button type="button" class="settings-nav-item" data-target="soundcloud" role="tab" data-tooltip="Sign in to SoundCloud, and the email download gates ask for" data-tooltip-pos="right">SoundCloud</button>
+            <!-- data-group: which face of the dialog a tab shows on. The gear opens
+                 "settings"; the top bar's Connections panel opens "connections". -->
+            <button type="button" class="settings-nav-item is-active" data-group="settings" data-target="library" role="tab" data-tooltip="Your music folders and general options" data-tooltip-pos="right">Folders &amp; general</button>
+            <button type="button" class="settings-nav-item" data-group="settings" data-target="profiles" role="tab" data-tooltip="One profile per person: their folders, accounts and downloads" data-tooltip-pos="right">Profiles</button>
+            <button type="button" class="settings-nav-item" data-group="settings" id="settings-nav-rekordbox" data-target="rekordbox" role="tab" data-tooltip="Your Rekordbox collection and its backups" data-tooltip-pos="right">Rekordbox</button>
+            <button type="button" class="settings-nav-item" data-group="settings" data-target="console" role="tab" data-advanced data-tooltip="Live log of what the app is doing, for troubleshooting" data-tooltip-pos="right">Console</button>
+            <button type="button" class="settings-nav-item" data-group="connections" data-target="spotify" role="tab" data-tooltip="Lets the app read Spotify playlists" data-tooltip-pos="right">Spotify</button>
+            <button type="button" class="settings-nav-item" data-group="connections" data-target="soundcloud" role="tab" data-tooltip="Sign in to SoundCloud, and what download gates ask for" data-tooltip-pos="right">SoundCloud</button>
+            <button type="button" class="settings-nav-item" data-group="connections" data-target="qobuz" role="tab" data-tooltip="Sign in to Qobuz to search, buy and re-download" data-tooltip-pos="right">Qobuz</button>
+            <button type="button" class="settings-nav-item" data-group="connections" data-target="beatport" role="tab" data-tooltip="Sign in to Beatport to search, buy and re-download" data-tooltip-pos="right">Beatport</button>
           </aside>
           <div class="settings-sections">
           <div class="settings-section is-active" data-section="library" role="tabpanel" aria-label="Folders and general">
@@ -1949,7 +1928,7 @@
             <div class="setting-row">
               <div class="setting-info">
                 <label for="setting-rekordbox-enabled">I use Rekordbox</label>
-                <p class="setting-desc">Shows Upgrade quality, Restore library and the Rekordbox settings. Turn it off if you don't use Rekordbox.</p>
+                <p class="setting-desc">Shows Upgrade quality, Restore a lost library and the Rekordbox settings. Turn it off if you don't use Rekordbox.</p>
               </div>
               <label class="switch" title="Turn Rekordbox features on or off">
                 <input type="checkbox" id="setting-rekordbox-enabled" />
@@ -2027,26 +2006,11 @@
             <div class="setting-row">
               <div class="setting-info">
                 <label for="setting-rekordbox-xml-path">Rekordbox backup file (.xml)<span class="help-tip" tabindex="0" role="img" aria-label="Help" data-tooltip="In Rekordbox, choose File > Export Collection in xml format, then pick the file it saves."></span></label>
-                <p class="setting-desc">Only needed for the repair tools. In Rekordbox: File → Export Collection in xml format.</p>
+                <p class="setting-desc">Only needed for the repair tools on the Tools page. In Rekordbox: File → Export Collection in xml format.</p>
               </div>
               <input type="text" id="setting-rekordbox-xml-path" placeholder="Choose the .xml file" title="The XML file exported from Rekordbox" />
               <button class="btn-secondary btn-sm" data-browse="setting-rekordbox-xml-path" data-type="file" data-tooltip="Pick the XML file exported from Rekordbox">Choose…</button>
             </div>
-            <div class="setting-row" data-advanced>
-              <div class="setting-info">
-                <p class="setting-desc" id="rekordbox-status">—</p>
-              </div>
-              <button class="btn-secondary btn-sm" id="rekordbox-scan-btn" data-tooltip="List tracks Rekordbox knows about whose files can't be found. Nothing is changed.">Scan Missing</button>
-              <button class="btn-secondary btn-sm" id="rekordbox-import-btn" data-tooltip="Copy track details from Rekordbox into this app's library list. Your files aren't changed.">Import to Library</button>
-            </div>
-            <div class="setting-row" data-advanced>
-              <div class="setting-info">
-                <label>Resync from Rekordbox</label>
-                <p class="setting-desc">Wipe the local <strong>Candybar database</strong> (<code>candybar.db</code>) for the current library root and rebuild it from rekordbox's <code>export.xml</code>. Does <strong>not</strong> touch rekordbox's own <code>master.db</code>. Useful when stale paths from an old drive are polluting matches. Ignores, dismissed duplicates, and download history are preserved.</p>
-              </div>
-              <button class="btn-danger btn-sm" id="rekordbox-resync-btn" data-tooltip="Clear this app's track list and rebuild it from the XML. You'll confirm first.">Clear and Rebuild…</button>
-            </div>
-            <div id="rekordbox-missing-list" data-advanced class="setting-desc" style="max-height: 200px; overflow-y: auto; margin-top: 8px;"></div>
           </div>
 
           <div class="settings-section" data-section="console" data-advanced role="tabpanel" aria-label="Console">
@@ -2150,7 +2114,7 @@
             <div class="setting-row">
               <div class="setting-info">
                 <label for="setting-gate-email">Email for download gates<span class="help-tip" tabindex="0" role="img" aria-label="Help" data-tooltip="Some free-download pages (Hypeddit and the like) won't hand over the file without an email address. It's only typed into those pages, never sent anywhere else."></span></label>
-                <p class="setting-desc">Saving one lets every SoundCloud run use it: the Claude page, Upgrade quality's free downloads and Claude's own runs. Leave it empty to skip gates that ask.</p>
+                <p class="setting-desc">Saving one lets every SoundCloud run use it: SoundCloud downloads, Upgrade quality's free downloads and Claude's own runs. Leave it empty to skip gates that ask.</p>
               </div>
               <input type="email" id="setting-gate-email" placeholder="you@example.com" title="Given to download gates that ask for an email" spellcheck="false" />
             </div>

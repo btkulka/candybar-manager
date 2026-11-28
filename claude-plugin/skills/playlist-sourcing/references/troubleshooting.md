@@ -58,7 +58,7 @@ The engine degrades instead of dying: a store that fails costs that store's cove
 | `HTTP 401/403 — SoundCloud refused the download (limit reached or followers-only)` | the uploader's download cap, or a follow gate on SoundCloud itself | follow by hand, or come back later; the row is `failed` |
 | every gate row `needs-you` with "Hypeddit Arcade" | after 2–3 downloads from one browser Hypeddit swaps the gate for a hot-or-not game | rate a few tracks in the Chrome window, then `--resume <session.json> --assist 180` |
 | `no walker for <host>` → `needs-you` | only Hypeddit is automated | `--assist 180` and click through the gate by hand while it waits; the page lists an "Open gate" link |
-| `needs-email` | the gate wants an address and none is saved | the user can save one in Track Lab's Settings → SoundCloud (then every run uses it), or pass `--email ADDR` for one run; only an address they want given out |
+| `needs-email` | the gate wants an address and none is saved | the user can save one in Track Lab's Connections → SoundCloud (then every run uses it), or pass `--email ADDR` for one run; only an address they want given out |
 | `emailed` | Hypeddit mailed the link instead of serving the file | the user fetches it from the mail; nothing more to automate |
 | `stalled: gate timed out` / `no actionable step found` | the gate's markup changed or it is waiting on a captcha | `--assist` for a human pass; report the host |
 | a file landed in `lossy/` | the uploader only offers an MP3 | correct — flagged, not lost; decide per track |

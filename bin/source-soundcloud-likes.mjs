@@ -25,16 +25,16 @@
 //   --assist SECONDS     when a gate stalls, wait this long for you to finish it in Chrome (default 0)
 //   --gate-timeout SEC   per-gate automation budget (default 90)
 //   --email ADDR         fill gates that demand an email address (default: the one saved in
-//                        Track Lab's Settings → SoundCloud)
+//                        Track Lab's Connections → SoundCloud)
 //   --no-email           give gates no email this run, even if one is saved
 //   --postcode ZIP       the zip code Bandcamp asks for alongside the address (default: the one saved
-//                        with the email, Settings → SoundCloud)
+//                        with the email, Connections → SoundCloud)
 //   --sc-actions LIST    account actions a gate may do for real: follow,like,comment[,repost] | none (default follow,like,comment)
 //   --first-name / --last-name   the name for gates that ask (default: the one saved with the email)
 //   --phone NUMBER       the phone number for gates with a phone box (default: the one saved with
-//                        the email, Settings → SoundCloud)
+//                        the email, Connections → SoundCloud)
 //   --comment TEXT       the comment left when a gate asks for one (default: the one saved in
-//                        Settings → SoundCloud; none saved, gates that insist on one are left for you)
+//                        Connections → SoundCloud; none saved, gates that insist on one are left for you)
 //   --sc-account NAME    refuse to run unless the signed-in SoundCloud account is NAME (its
 //                        permalink, e.g. nhi-dj) — for runs done on someone else's behalf
 //   --login-timeout SEC  when the profile is signed out, wait this long for you to sign in on the window (default 300; 0 = fail instead)

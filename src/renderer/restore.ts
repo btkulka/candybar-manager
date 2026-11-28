@@ -444,7 +444,7 @@ function updateStoreSource(service: Store, input: HTMLInputElement | null) {
   if (!statusEl) return;
   if (!accountsChecked) { statusEl.innerHTML = pill('', 'Checking…'); return; }
   const signIn = (label: string) =>
-    `<button type="button" class="btn-secondary btn-sm wiz-source-link" data-settings-section="${service}" data-tooltip="Open Settings to ${label === 'Add account' ? 'add' : 'sign in to'} your ${STORE_NAME[service]} account">${label}</button>`;
+    `<button type="button" class="btn-secondary btn-sm wiz-source-link" data-settings-section="${service}" data-tooltip="Open Connections to ${label === 'Add account' ? 'add' : 'sign in to'} your ${STORE_NAME[service]} account">${label}</button>`;
   if (connected === 0) {
     statusEl.innerHTML = total === 0
       ? `${pill('', 'No account added')}${signIn('Add account')}`
@@ -478,7 +478,7 @@ function renderLastRunNotes() {
   const xmlPath = xmlInput?.value.trim() || '';
   const last = currentReport && currentReport.options.xmlPath === xmlPath ? currentReport : null;
   const errors = last?.storeErrors ?? [];
-  const hint = 'Last time these couldn\'t be read, so tracks bought there may come up missing. Sign in again in Settings first.';
+  const hint = 'Last time these couldn\'t be read, so tracks bought there may come up missing. Sign in again in Connections first.';
   renderStoreErrors(document.getElementById('restore-store-errors'), errors, hint);
   renderStoreErrors(document.getElementById('review-store-errors'), errors, hint);
 
@@ -561,12 +561,12 @@ function renderWarnings() {
     const on = s === 'qobuz' ? srcQobuz?.checked : srcBeatport?.checked;
     const { connected, total } = accountStatus[s];
     if (on && total === 0) {
-      warnings.push({ title: `No ${STORE_NAME[s]} account added`, body: `Add one in Settings, or Track Lab can't check what you bought there.` });
+      warnings.push({ title: `No ${STORE_NAME[s]} account added`, body: `Add one in Connections, or Track Lab can't check what you bought there.` });
     } else if (on && connected < total) {
       const n = total - connected;
       warnings.push({
         title: `${plural(n, `${STORE_NAME[s]} account`)} ${n === 1 ? 'isn\'t' : 'aren\'t'} signed in`,
-        body: `A sign-in window opens for ${n === 1 ? 'it' : 'them'} during the restore. Sign in there, or in Settings now, so nothing is missed.`,
+        body: `A sign-in window opens for ${n === 1 ? 'it' : 'them'} during the restore. Sign in there, or in Connections now, so nothing is missed.`,
       });
     }
   }
@@ -864,7 +864,7 @@ const FAILURE: Record<string, { label: string; next: string }> = {
   },
   login: {
     label: 'A store sign-in didn\'t work, so some purchases couldn\'t be checked',
-    next: 'Sign in again in Settings, then run again.',
+    next: 'Sign in again in Connections, then run again.',
   },
   download: {
     label: 'Found, but the download didn\'t finish',
@@ -880,7 +880,7 @@ const FAILURE: Record<string, { label: string; next: string }> = {
   },
   other: {
     label: 'Some places couldn\'t be checked',
-    next: 'Sign in to every store account in Settings, then run again.',
+    next: 'Sign in to every store account in Connections, then run again.',
   },
 };
 
@@ -928,7 +928,7 @@ function renderReport(report: Report) {
   }
 
   renderStoreErrors(document.getElementById('report-store-errors'), report.storeErrors ?? [],
-    'Tracks bought there may show as still missing. Sign in again in Settings, then run again.');
+    'Tracks bought there may show as still missing. Sign in again in Connections, then run again.');
   renderDeletedGroup(report.deletedSkipped ?? []);
   renderLastRunNotes(); // the Configure stage's store rows show it too
 
@@ -1030,7 +1030,7 @@ function renderStoreErrors(el: HTMLElement | null, errors: string[], hint: strin
       <p>${escapeHtml(hint)}</p>
       <details class="restore-callout-details"><summary>Show details</summary><ul>${errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul></details>
     </div>
-    <div class="callout-actions"><button type="button" class="btn-secondary btn-sm" data-settings-section="${/qobuz/i.test(errors[0]) ? 'qobuz' : 'beatport'}">Open Settings</button></div>`;
+    <div class="callout-actions"><button type="button" class="btn-secondary btn-sm" data-settings-section="${/qobuz/i.test(errors[0]) ? 'qobuz' : 'beatport'}">Open Connections</button></div>`;
 }
 
 /** Quiet, collapsed list of tracks left out because Ben deleted them. */
@@ -1179,7 +1179,7 @@ export function initRestore() {
     el?.addEventListener('change', () => { userTouched.add(key); updateSourceStatuses(); });
   });
 
-  // "Sign in" / "Add account" / "Open Settings" buttons on this page.
+  // "Sign in" / "Add account" / "Open Connections" buttons on this page.
   page?.addEventListener('click', (e) => {
     const link = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-settings-section]');
     if (!link?.dataset.settingsSection) return;
