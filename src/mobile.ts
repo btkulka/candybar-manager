@@ -4,6 +4,10 @@
 // link, or one of Your playlists), let the Mac check it against the
 // library and the stores, tick what to buy, put it in the real Beatport
 // and Qobuz carts, then open each store's cart to check out on the phone.
+// The list sits under the same four stages as the desktop's Playlists
+// page (lib/getMusicStages.ts): Check and Get happen here, Download asks
+// the Mac to fetch what was bought, and File says what's waiting there
+// for Sort new music.
 //
 // Every call is the desktop app's own handler, over the web host
 // (src/lib/webHost.ts), with the same rules: only lossless matches are
@@ -21,8 +25,10 @@ import { queueKey, type CartQueueState } from './lib/cartQueue';
 import { escapeHtml, formatPriceTotal, getErrorMessage, isReleaseMatch, plural, showToast } from './renderer/shared';
 import {
   STORE_LABEL, addToStoreCarts, autoSelectable, isOtherVersion, isAddingToCart, mergeAdded, notForSaleReason, parsePriceDollars,
-  toStoreMatch, toastCartOutcome, uniqueByTrack, type Store,
+  toStoreMatch, toastCartOutcome, uniqueByTrack, reconcileWithCart, type Store, type CartReconcile,
 } from './renderer/storeCart';
+import { buyStages, type Stage } from './lib/getMusicStages';
+import { stagesHtml } from './renderer/stageRail';
 
 type Source = { kind: SavedSourceKind; ref: string; name: string };
 type RunResult = { matched: LibraryMatchedRow[]; probable: LibraryProbableRow[]; storeMatches: QobuzCartMatch[] };
@@ -58,6 +64,11 @@ let savedSources: SavedSource[] = [];
 let running = false;
 let signedIn: Record<Store, boolean | null> = { qobuz: null, beatport: null };
 let storesChecked = false;
+/** Tracks waiting in the Mac's new-downloads folder to be filed. */
+let waitingToFile = 0;
+/** Each store's real cart as read by the last Download press. */
+let cartChecks: Record<Store, CartReconcile | null> = { qobuz: null, beatport: null };
+let downloading = false;
 
 // ---------- Small helpers ----------
 
@@ -455,9 +466,54 @@ function renderResults() {
   }));
 }
 
+// ---------- Stages ----------
+
+/** The list's four stages, as the desktop draws them (two rows of two here). */
+function renderRail() {
+  const rail = $('m-rail');
+  const file = $('m-file');
+  if (!state) {
+    rail.innerHTML = '';
+    file.hidden = true;
+    return;
+  }
+  rail.innerHTML = stagesHtml(buyStages({
+    checking: false,
+    listed: true,
+    total: state.result.matched.length + state.result.storeMatches.length,
+    ticked: cartBatch('qobuz').length + cartBatch('beatport').length,
+    // Free downloads are fetched in Track Lab on the Mac.
+    free: 0,
+    inCarts: added.qobuz.length + added.beatport.length,
+    leftCarts: (cartChecks.qobuz?.gone.length ?? 0) + (cartChecks.beatport?.gone.length ?? 0),
+    waiting: waitingToFile,
+  }, { shortLabels: true }));
+  file.hidden = waitingToFile === 0;
+  file.textContent = `${plural(waitingToFile, 'track')} ${waitingToFile === 1 ? 'is' : 'are'} waiting on the Mac to be filed. Sort new music does that in Track Lab there.`;
+}
+
+function goToStage(stage: Stage) {
+  if (stage === 'check') window.scrollTo({ top: 0, behavior: 'smooth' });
+  else if (stage === 'get') document.getElementById('m-g-buy')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else if (stage === 'download') $('m-carts').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  else showToast('info', 'Filing happens on the Mac', 'Open Track Lab there and choose Get music, then Sort new music.', 7000);
+}
+
+/** How many tracks sit in the Mac's new-downloads folder (it only reads it). */
+async function refreshWaiting() {
+  try {
+    const res = await window.candybar.intakeCount();
+    waitingToFile = res.success ? res.count : 0;
+  } catch {
+    waitingToFile = 0;
+  }
+  renderRail();
+}
+
 // ---------- Carts ----------
 
 function renderBar() {
+  renderRail();
   const onResults = !$('m-results').hidden;
   const waiting = cartQueue.pending.filter(q => q.store === 'beatport');
   const inCarts = added.qobuz.length + added.beatport.length + waiting.length > 0;
@@ -492,7 +548,57 @@ function renderBar() {
     <div class="m-cart m-cart--waiting">
       <span class="m-cart-text"><span class="m-cart-title">Beatport · ${plural(waiting.length, 'track')} waiting</span>
       <span class="m-cart-sub">They go in the cart when Track Lab on the Mac signs in to Beatport (open its Beatport cart there). ${escapeHtml(total(waiting.map(q => q.match)))}</span></span>
-    </div>` : '') + `<p class="m-cart-hint">Check out opens the store on this phone. Sign in there with the same account Track Lab uses to see the cart.</p>`;
+    </div>` : '') + `<p class="m-cart-hint">Check out opens the store on this phone. Sign in there with the same account Track Lab uses to see the cart.</p>`
+    + (added.qobuz.length + added.beatport.length > 0 ? `
+    <button type="button" class="btn-secondary m-block" id="m-download" ${downloading ? 'disabled' : ''}>${downloading ? 'Downloading on the Mac…' : 'Checked out? Download to the Mac'}</button>` : '');
+}
+
+/** After a checkout on the phone: have the Mac download what left the carts
+ *  (what was bought), into its new-downloads folder. */
+async function downloadPurchases() {
+  if (downloading) return;
+  const all = [...added.qobuz, ...added.beatport];
+  if (all.length === 0) return;
+  downloading = true;
+  renderBar();
+  // A store that has signed out opens its sign-in window on the Mac and waits there.
+  const slow = window.setTimeout(() => {
+    showToast('info', 'Still waiting on the Mac', 'Track Lab may have opened a store sign-in window there. Sign in, or close it to stop.', 12000);
+  }, 20_000);
+  try {
+    const [q, b] = await Promise.all([reconcileWithCart('qobuz', added.qobuz), reconcileWithCart('beatport', added.beatport)]);
+    cartChecks = { qobuz: q, beatport: b };
+    const gone = [...q.gone, ...b.gone];
+    // Both carts read, and everything is still in them: nothing was bought yet.
+    const read = (added.qobuz.length === 0 || q.checked) && (added.beatport.length === 0 || b.checked);
+    if (read && gone.length === 0) {
+      showToast('info', 'Nothing to download yet', 'Everything Track Lab added is still in your carts. Check out first, then download.', 7000);
+      return;
+    }
+    // What left a cart is what was bought; with a cart that couldn't be read, try them all.
+    const list = gone.length > 0 ? gone : all;
+    showToast('info', 'Downloading on the Mac', `Getting ${plural(list.length, 'track')}…`);
+    const res = await window.candybar.storeDownloadPurchases(list);
+    if (!res.success) {
+      showToast('error', "The downloads didn't start", res.error ?? 'Try again in a moment.', 9000);
+      return;
+    }
+    const got = res.downloaded ?? 0;
+    showToast(got === list.length ? 'success' : 'warning', got === list.length ? 'Downloaded on the Mac' : 'Some downloads are still missing',
+      `${got.toLocaleString()} of ${plural(list.length, 'track')} ${got === 1 ? 'is' : 'are'} in the Mac's new-music folder, ready to sort.`, 9000);
+    // Bought and fetched: no longer anything to check out.
+    const fetched = new Set((res.files ?? []).map(f => f.key));
+    for (const s of ['qobuz', 'beatport'] as const) added[s] = added[s].filter(m => !fetched.has(m.input.key));
+    cartChecks = { qobuz: null, beatport: null };
+    persist();
+  } catch (err) {
+    showToast('error', "The downloads didn't start", getErrorMessage(err), 9000);
+  } finally {
+    window.clearTimeout(slow);
+    downloading = false;
+    renderBar();
+    void refreshWaiting();
+  }
 }
 
 async function addToCarts() {
@@ -606,6 +712,13 @@ function init() {
   $('m-back').addEventListener('click', () => { show('pick'); void loadSaved(); });
   $('m-rerun').addEventListener('click', () => { if (state) void run(state.source); });
   $('m-add').addEventListener('click', () => void addToCarts());
+  // The carts block is redrawn; its Download button is found by a click on the block.
+  $('m-carts').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#m-download')) void downloadPurchases(); });
+  $('m-rail').addEventListener('click', (e) => {
+    const stage = (e.target as HTMLElement).closest<HTMLElement>('[data-gm-stage]')?.dataset.gmStage as Stage | undefined;
+    if (stage) goToStage(stage);
+  });
+  void refreshWaiting();
   renderStores();
   void refreshStores();
   void refreshQueue();
@@ -618,7 +731,7 @@ function init() {
     show('pick');
   }
   // Back from checking out in the store: the sign-in may have changed.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refreshStores(); void refreshQueue(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refreshStores(); void refreshQueue(); void refreshWaiting(); } });
 }
 
 if (!window.candybar) {

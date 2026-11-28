@@ -15,20 +15,13 @@
 // filing reads as the list's fourth stage and the first three are a click away.
 // ============================================================
 
+import type { RailStage, Stage } from '../lib/getMusicStages';
 import { escapeHtml, navigateTo } from './shared';
+import { stagesHtml } from './stageRail';
 
 export type Flow = 'buy' | 'upgrade';
-export type Stage = 'check' | 'get' | 'download' | 'finish';
-/** locked: can't be opened yet. todo: can be, but isn't where the list is. */
-export type StageState = 'done' | 'current' | 'todo' | 'locked';
-
-export interface RailStage {
-  stage: Stage;
-  label: string;
-  state: StageState;
-  /** One short line under the label: "12 ticked", "3 in your carts". */
-  note: string;
-}
+// The stages themselves are lib/getMusicStages.ts's, shared with the phone page.
+export type { RailStage, Stage, StageState } from '../lib/getMusicStages';
 
 export interface FlowHost {
   /** A list is on screen, or being checked. */
@@ -45,7 +38,6 @@ export interface FlowHost {
 
 const FLOW_KEY = 'candybar:get-music-flow';
 const FLOW_NAME: Record<Flow, string> = { buy: 'Find & buy', upgrade: 'Upgrade quality' };
-const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 
 const hosts: Partial<Record<Flow, FlowHost>> = {};
 let active: Flow = readStored();
@@ -99,17 +91,6 @@ export function showFlowOrPicker(flow: Flow, focusId?: string): void {
   else openPicker(focusId);
 }
 
-function stageHtml(s: RailStage, i: number): string {
-  const locked = s.state === 'locked';
-  return `
-    <li class="gm-stage-item">
-      <button type="button" class="gm-stage is-${s.state}" data-gm-stage="${s.stage}"${locked ? ' disabled' : ''}${s.state === 'current' ? ' aria-current="step"' : ''}>
-        <span class="gm-stage-num" aria-hidden="true">${s.state === 'done' ? CHECK_SVG : i + 1}</span>
-        <span class="gm-stage-text"><strong>${escapeHtml(s.label)}</strong><span>${escapeHtml(s.note)}</span></span>
-      </button>
-    </li>`;
-}
-
 function railHtml(flow: Flow): string {
   const host = hosts[flow];
   const otherHost = hosts[other(flow)];
@@ -125,7 +106,7 @@ function railHtml(flow: Flow): string {
       <span class="gm-rail-title"><span class="gm-rail-flow">${FLOW_NAME[flow]}</span>${escapeHtml(host.title())}</span>
       ${otherOpen}
     </div>
-    <ol class="gm-rail-stages">${host.stages().map(stageHtml).join('')}</ol>`;
+    ${stagesHtml(host.stages())}`;
 }
 
 /** Find & buy's rail as Sort new music shows it: filing is where you are. */
@@ -139,7 +120,7 @@ function filePageRailHtml(): string {
     <div class="gm-rail-head">
       <span class="gm-rail-title"><span class="gm-rail-flow">${FLOW_NAME.buy}</span>${escapeHtml(host.title())}</span>
     </div>
-    <ol class="gm-rail-stages">${stages.map(stageHtml).join('')}</ol>`;
+    ${stagesHtml(stages)}`;
 }
 
 function refreshFilePageRail(): void {

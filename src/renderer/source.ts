@@ -4,7 +4,8 @@ import type {
   SavedSource, SavedSourceCounts, SavedSourceInput, SavedSourceKind, SourcingFinderSummary, LibraryPickTrack,
 } from '../types';
 import { showToast, setStatus, escapeHtml, setValue, getErrorMessage, plural, isReleaseMatch, requestOpenSettings, navigateTo } from './shared';
-import { registerFlow, refreshGetMusic, showFlow, showFlowOrPicker, type RailStage, type Stage } from './getMusic';
+import { registerFlow, refreshGetMusic, showFlow, showFlowOrPicker, type RailStage } from './getMusic';
+import { buyStages } from '../lib/getMusicStages';
 import { gateEmailFieldHtml, fillGateEmailField, commitGateEmail } from './gateEmail';
 import { confirmAction } from './confirmDialog';
 import { renderSourceInput, SOURCE_KIND_ICONS } from './sourceInputTemplate';
@@ -249,28 +250,16 @@ function listTitle(): string {
 }
 
 function railStages(): RailStage[] {
-  const listed = resultsShown() && !searching;
-  const total = matches.length + libraryMatched.length;
-  const ticked = selectedForCart('qobuz').length + selectedForCart('beatport').length;
-  const free = freeTicked().length;
-  const added = cart.added().length;
-  const gone = cartView('qobuz').gone.length + cartView('beatport').gone.length;
-  const waiting = intakeWaiting();
-  // Where the list is: getting while anything is ticked, then checking out
-  // what's in the carts, then filing what has landed in the downloads folder.
-  const at: Stage = ticked + free > 0 ? 'get' : added > 0 ? 'download' : waiting > 0 ? 'finish' : 'get';
-  return [
-    { stage: 'check', label: 'Check', state: searching ? 'current' : 'done',
-      note: searching ? 'Checking…' : `${plural(total, 'track')} checked` },
-    { stage: 'get', label: 'Get', state: !listed ? 'locked' : at === 'get' ? 'current' : 'done',
-      note: free > 0 ? `${plural(free, 'free download')} to get`
-        : ticked > 0 ? `${ticked.toLocaleString()} ticked to buy`
-        : added > 0 ? `${added.toLocaleString()} in your carts` : 'Nothing ticked' },
-    { stage: 'download', label: 'Download', state: !listed || added === 0 ? 'locked' : at === 'download' ? 'current' : 'todo',
-      note: added === 0 ? 'After you check out' : gone > 0 ? `${gone.toLocaleString()} left your carts` : 'Check out, then download' },
-    { stage: 'finish', label: 'File into your library', state: !listed ? 'locked' : at === 'finish' ? 'current' : 'todo',
-      note: waiting > 0 ? `${waiting.toLocaleString()} waiting to be filed` : 'Sort new music' },
-  ];
+  return buyStages({
+    checking: searching,
+    listed: resultsShown(),
+    total: matches.length + libraryMatched.length,
+    ticked: selectedForCart('qobuz').length + selectedForCart('beatport').length,
+    free: freeTicked().length,
+    inCarts: cart.added().length,
+    leftCarts: cartView('qobuz').gone.length + cartView('beatport').gone.length,
+    waiting: intakeWaiting(),
+  });
 }
 
 /** Reopen the picker above the current list, optionally on one source type;

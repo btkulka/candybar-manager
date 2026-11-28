@@ -126,7 +126,11 @@ let the Mac check it, tick what to buy, Add to carts, then open the Beatport or
 Qobuz cart to check out on the phone. The carts are the store accounts' own, so
 the phone sees them when it's signed in to the same Beatport and Qobuz accounts
 Track Lab uses. The same rules hold: only lossless matches are ticked or carted,
-and nothing in the library is ticked. Benhäus's phone remote reaches it through its
+and nothing in the library is ticked. The list sits under the same four stages
+as the desktop's Playlists page (`src/lib/getMusicStages.ts`): Check and Get
+happen on the phone, "Download to the Mac" has Track Lab fetch what left the
+carts into its new-downloads folder, and File says how many tracks are waiting
+there for Sort new music. Benhäus's phone remote reaches it through its
 pass-through to the Mac's localhost.
 
 ## Write journal
