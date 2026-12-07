@@ -30,6 +30,8 @@ export default defineConfig({
   },
   renderer: {
     root: '.',
+    // claude-kit's dist resolves react from ../packages/node_modules: one React.
+    resolve: { dedupe: ['react', 'react-dom'] },
     build: {
       outDir: 'dist/renderer',
       rollupOptions: {

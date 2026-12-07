@@ -1,8 +1,8 @@
-/* ===== Ask Claude (round button + chat drawer), the SoundCloud downloads
-   page, and the Claude controls on other screens (src/renderer/claude.ts,
-   claudeReview.ts). Built from the
-   foundation components; only the conversation, progress log and verdict
-   lines are new here. ===== */
+/* ===== Ask Claude (claude-kit's corner button and drawer, themed here; the
+   first-run questions and settings drawer), the SoundCloud downloads page,
+   and the Claude controls on other screens (src/renderer/claude.ts,
+   claudeChat.ts, claudeReview.ts). Built from the foundation components; only
+   the progress log and verdict lines are new here. ===== */
 
 /* Spinner used in Claude buttons and status lines */
 .claude-spinner {
@@ -16,55 +16,6 @@
   .claude-spinner { animation-duration: 2.4s; }
 }
 
-/* ---- Conversation ----
-     <div class="claude-thread">
-       <div class="claude-msg claude-msg--you"><span class="claude-msg-who">You</span><div class="claude-msg-body">…</div></div>
-       <div class="claude-msg claude-msg--claude"><span class="claude-msg-who">Claude</span><div class="claude-msg-body">…</div><span class="claude-msg-steps">Checked: …</span></div>
-     </div> */
-.claude-thread {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  margin-bottom: var(--space-xl);
-  max-height: 60vh;
-  overflow-y: auto;
-  padding-right: var(--space-2xs);
-}
-.claude-msg {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-raised);
-  max-width: 88%;
-}
-.claude-msg--you {
-  align-self: flex-end;
-  background: var(--accent-muted);
-  border-color: var(--border-accent);
-}
-.claude-msg--claude { align-self: flex-start; }
-.claude-msg-who {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-.claude-msg-body {
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  line-height: var(--lh-normal);
-  overflow-wrap: anywhere;
-}
-.claude-msg-body p + p,
-.claude-msg-body p + ul,
-.claude-msg-body p + ol,
-.claude-msg-body ul + p,
-.claude-msg-body ol + p { margin-top: var(--space-sm); }
-.claude-msg-body ul,
-.claude-msg-body ol { padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--space-2xs); }
-.claude-msg-body code,
 .claude-settings-intro code,
 .claude-sc-list code,
 #claude-sc-result code,
@@ -75,27 +26,6 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
   padding: 1px 5px;
-}
-.claude-msg-body a { color: var(--accent); }
-.claude-msg-steps,
-.claude-msg-status {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-.claude-msg-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--text-secondary);
-}
-.claude-msg-error { align-self: stretch; margin-bottom: 0; }
-
-.claude-ask textarea {
-  width: 100%;
-  min-height: 88px;
-  resize: vertical;
-  font: inherit;
-  line-height: var(--lh-normal);
 }
 
 /* ---- SoundCloud options and progress ---- */
@@ -212,51 +142,63 @@
 .settings-section[data-section="claude"] .input-row { display: flex; gap: var(--space-sm); }
 .settings-section[data-section="claude"] .input-row input { flex: 1; min-width: 0; }
 
-/* ---- Ask Claude: the round button and its chat drawer ----
-     <button class="claude-fab"> … <span class="claude-fab-badge" data-state="busy|setup"></span></button>
-     <aside class="buy-drawer claude-chat">   (the carts' slide-over)
-       head · body (.claude-chat-view: intro | chat | settings) · .claude-chat-compose
-     </aside> */
-.claude-fab {
-  position: fixed;
-  right: var(--space-xl);
-  bottom: var(--space-xl);
-  z-index: 89; /* under the drawer's scrim (90) */
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--on-accent);
+/* ---- Ask Claude: claude-kit's chat, in Track Lab's look ----
+     The kit (@btkulka/claude-kit/styles.css) draws the corner button and the
+     drawer from --ck-* tokens; these are Track Lab's. html carries
+     data-ck-theme="dark": Track Lab has no light theme. */
+.ck-root {
+  --ck-ink: var(--text-primary);
+  --ck-ink-2: var(--text-secondary);
+  --ck-ink-3: var(--text-muted);
+  --ck-surface: var(--bg-surface);
+  --ck-surface-2: var(--bg-elevated);
+  --ck-surface-3: var(--bg-raised);
+  --ck-glass-strong: rgba(15, 22, 28, 0.9);
+  --ck-stroke: var(--border-subtle);
+  --ck-stroke-strong: var(--border-default);
+  --ck-field: var(--bg-elevated);
+  --ck-field-border: var(--border-control);
+  --ck-selected: var(--accent-muted);
+  --ck-selected-border: var(--border-accent);
+  --ck-picked: var(--accent);
+  --ck-picked-ink: var(--on-accent);
+  --ck-accent: var(--accent);
+  --ck-accent-ink: var(--on-accent);
+  --ck-focus: var(--accent);
+  --ck-live: var(--info);
+  --ck-alert: var(--warning);
+  --ck-code-bg: var(--bg-base);
+  --ck-shadow: var(--shadow-lg);
+  --ck-font: var(--font-sans);
+  --ck-mono: var(--font-mono);
+  --ck-radius: var(--radius-sm);
+  --ck-ease: var(--ease-out);
+  /* Over the carts' drawers (91), under dialogs (1000), toasts and tooltips. */
+  --ck-z: 95;
+}
+/* The corner button keeps Track Lab's look: an aquamarine disc with a glow.
+   html ahead: the kit's own rules load after this file. */
+html .ck-root.ck-fab {
   background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
   box-shadow: var(--shadow-lg), 0 0 24px var(--accent-glow);
-  transition: transform var(--fx-quick) var(--fx-ease), opacity var(--fx-quick) var(--fx-ease), box-shadow var(--fx-quick) var(--fx-ease);
 }
-.claude-fab svg { width: 24px; height: 24px; }
-.claude-fab:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg), 0 0 32px var(--accent-glow); }
-.claude-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.claude-fab[aria-expanded="true"] { opacity: 0; pointer-events: none; transform: scale(0.85); }
-html.store-panel-open .claude-fab { right: calc(var(--store-panel-width, 0px) + var(--space-xl)); }
-.claude-fab-badge {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid var(--bg-base);
-}
-.claude-fab-badge[hidden] { display: none; }
-.claude-fab-badge[data-state="setup"] { background: var(--warning); }
-.claude-fab-badge[data-state="busy"] {
-  background: var(--bg-elevated);
-  border-color: var(--accent-dim);
-  border-top-color: var(--text-primary);
-  animation: claude-spin 0.9s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .claude-fab, .claude-fab:hover { transition: none; transform: none; }
-}
+html .ck-root.ck-fab:hover { box-shadow: var(--shadow-lg), 0 0 32px var(--accent-glow); }
+html .ck-root.ck-fab.is-open { background: var(--accent-dim); }
+html .ck-root.ck-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+html .ck-root.ck-fab .ck-fab__dot { box-shadow: 0 0 0 2px var(--bg-base); }
+html.store-panel-open .ck-root { --ck-fab-right: calc(var(--store-panel-width, 0px) + var(--space-xl)); }
+/* Under the top bar, as the carts' drawers. */
+html .ck-root.ck-drawer--drawer { top: var(--topbar-height, 0px); border-left: 1px solid var(--border-default); }
+html.store-panel-open .ck-root.ck-drawer { right: var(--store-panel-width, 0px); }
+/* The settings drawer covers the corner. */
+html.claude-setup-open .ck-root.ck-fab { display: none; }
+
+/* ---- The questions and settings drawer (the carts' slide-over) ----
+     <aside class="buy-drawer claude-chat">
+       head · body (.claude-chat-view: intro | settings)
+     </aside> */
 /* Toasts sit above the button rather than on it. */
 .toast-container { bottom: calc(var(--space-xl) + 52px + var(--space-md)); }
 
@@ -269,40 +211,6 @@ html.store-panel-open .claude-fab { right: calc(var(--store-panel-width, 0px) + 
 .claude-chat-body { display: flex; flex-direction: column; gap: var(--space-lg); }
 .claude-chat-view { display: flex; flex-direction: column; gap: var(--space-lg); }
 .claude-chat-view[hidden] { display: none; }
-/* In the drawer the body scrolls, so the thread doesn't need its own cap. */
-.claude-chat .claude-thread { max-height: none; overflow: visible; margin: 0; padding: 0; }
-.claude-chat .claude-msg { max-width: 94%; }
-
-.claude-chat-empty { display: flex; flex-direction: column; gap: var(--space-sm); color: var(--text-secondary); font-size: var(--fs-body); }
-.claude-chat-empty[hidden] { display: none; }
-.claude-chat-empty p { margin: 0 0 var(--space-xs); line-height: var(--lh-normal); }
-.claude-chat-example {
-  text-align: left;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-raised);
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-  line-height: var(--lh-normal);
-  transition: border-color var(--fx-quick) var(--fx-ease), background var(--fx-quick) var(--fx-ease);
-}
-.claude-chat-example:hover { border-color: var(--border-accent); background: var(--bg-surface-hover); }
-
-.claude-chat-compose {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-md) var(--space-xl) var(--space-lg);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-}
-.claude-chat-compose[hidden] { display: none; }
-.claude-chat-compose textarea { width: 100%; resize: vertical; min-height: 56px; max-height: 40vh; }
-.claude-chat-compose-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
-.claude-chat-compose-row .card-actions-note { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--fs-small); color: var(--text-muted); }
-.claude-chat-compose-row .card-actions-note svg { width: 14px; height: 14px; flex-shrink: 0; }
-
 /* First-run questions */
 .claude-intro { display: flex; flex-direction: column; gap: var(--space-lg); }
 .claude-intro h4 { font-size: var(--fs-h3); font-weight: 600; }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-ck-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <!-- Defense-in-depth CSP. script-src 'self' (no inline/remote script) neutralizes
@@ -1590,15 +1590,11 @@
       </div>
     </div>
 
-    <!-- ===== ASK CLAUDE: round button + chat drawer (src/renderer/claude.ts, styles/claude.css) =====
-         The same slide-over as the carts (.buy-drawer). Three views share the body:
-         the first-run questions, the chat, and Claude's settings (the gear). -->
-    <button type="button" class="claude-fab" id="claude-fab" aria-label="Ask Claude" aria-controls="claude-chat-drawer" aria-expanded="false" data-tooltip="Ask Claude about your music" data-tooltip-pos="left">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-      </svg>
-      <span class="claude-fab-badge" id="claude-fab-badge" hidden></span>
-    </button>
+    <!-- ===== ASK CLAUDE (src/renderer/claude.ts, claudeChat.ts, styles/claude.css) =====
+         The chat is @btkulka/claude-kit's corner button and drawer, mounted by
+         claudeChat.ts. This slide-over (.buy-drawer, as the carts) holds what's
+         Track Lab's own: the first-run questions and Claude's settings (the
+         chat's gear). -->
     <div class="buy-drawer-scrim" id="claude-chat-scrim" style="display: none;"></div>
     <aside class="buy-drawer claude-chat" id="claude-chat-drawer" style="display: none;" role="dialog" aria-labelledby="claude-chat-title">
       <div class="buy-drawer-head">
@@ -1607,12 +1603,6 @@
           <button type="button" class="status-pill" id="claude-status-pill" data-claude-open="settings" data-tooltip-pos="bottom">Checking Claude…</button>
         </div>
         <div class="claude-chat-head-actions">
-          <button type="button" class="btn-icon" id="claude-ask-new" hidden aria-label="New conversation" data-tooltip="Clear this conversation and start again">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-          </button>
-          <button type="button" class="btn-icon" id="claude-chat-settings" aria-label="Claude settings" aria-pressed="false" data-tooltip="Connection, model and what Claude knows about you">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </button>
           <button type="button" class="btn-icon" id="claude-chat-close" aria-label="Close Ask Claude" data-tooltip="Close">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -1620,38 +1610,7 @@
       </div>
       <div class="buy-drawer-body claude-chat-body" id="claude-chat-body">
         <section class="claude-chat-view" data-view="intro" id="claude-chat-intro" hidden></section>
-        <section class="claude-chat-view" data-view="chat" id="claude-chat-view">
-          <div class="callout callout--warn" id="claude-setup-callout" role="status" hidden>
-            <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            <div class="callout-body">
-              <strong id="claude-setup-title">Connect Claude first</strong>
-              <p id="claude-setup-detail">Sign in to Claude Code with your Claude account. Jobs run on that subscription.</p>
-            </div>
-            <div class="callout-actions">
-              <button type="button" class="btn-primary btn-sm" id="claude-setup-signin" data-tooltip="Opens Terminal to sign in to Claude Code with your browser">Sign in to Claude</button>
-              <button type="button" class="btn-ghost btn-sm" id="claude-setup-recheck">Check again</button>
-            </div>
-          </div>
-          <div class="claude-chat-empty" id="claude-chat-empty">
-            <p>Claude can check what you already have in Rekordbox, look tracks up on Beatport and Qobuz, and read a file's track info. Try:</p>
-            <button type="button" class="claude-chat-example" data-claude-example>Do I already have Drugs From Amsterdam by Mau P, and is there a full-quality copy on Beatport?</button>
-            <button type="button" class="claude-chat-example" data-claude-example>Which tracks in my intake folder won't play on CDJs, and why?</button>
-            <button type="button" class="claude-chat-example" data-claude-example>What did Track Lab do today?</button>
-          </div>
-          <div class="claude-thread" id="claude-ask-thread" aria-live="polite" hidden></div>
-        </section>
         <section class="claude-chat-view" data-view="settings" id="claude-chat-settings-view" hidden></section>
-      </div>
-      <div class="claude-chat-compose" id="claude-chat-compose">
-        <label class="sr-only" for="claude-ask-input">Your question</label>
-        <textarea id="claude-ask-input" rows="2" placeholder="Ask about your music…"></textarea>
-        <div class="claude-chat-compose-row">
-          <span class="card-actions-note">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Looks things up; can't change files, carts or accounts.
-          </span>
-          <button type="button" class="btn-primary" id="claude-ask-send" data-tooltip="Send your question (⌘ Enter)" data-tooltip-disabled="Connect Claude first">Ask Claude</button>
-        </div>
       </div>
     </aside>
 
@@ -1692,6 +1651,30 @@
           </span>
           <button class="btn-ghost" id="fix-modal-cancel" data-tooltip="Close without changing anything">Cancel</button>
           <button class="btn-primary" id="fix-modal-confirm">Make AIFF copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Report a problem (src/renderer/problemReports.ts) -->
+    <div class="modal-overlay" id="report-problem-modal" style="display: none;">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="report-problem-title">
+        <div class="modal-header">
+          <h3 id="report-problem-title">Report a problem</h3>
+          <button class="btn-icon modal-close" id="report-problem-close" aria-label="Close" data-tooltip="Close without sending">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-description">What were you doing, and what happened? A sentence is plenty: what Track Lab did lately goes along with it.</p>
+          <label class="sr-only" for="report-problem-text">What went wrong</label>
+          <textarea id="report-problem-text" rows="5" placeholder="I clicked Check my new downloads and it…"></textarea>
+        </div>
+        <div class="modal-actions">
+          <span class="card-actions-note">No passwords, email or address go with it.</span>
+          <button class="btn-ghost" id="report-problem-cancel">Cancel</button>
+          <button class="btn-primary" id="report-problem-send">Send to Ben</button>
         </div>
       </div>
     </div>
@@ -1912,6 +1895,40 @@
                 <p class="setting-desc">When something doesn't work, this saves one file to your Desktop to send along: the app's version, what it did lately and your last checks' results. No passwords, tokens, email or address.</p>
               </div>
               <button type="button" class="btn-secondary btn-sm" id="settings-support-report">Save a report</button>
+            </div>
+            <!-- Problem reports to Ben's Benhäus (src/renderer/problemReports.ts, src/lib/problemReports.ts) -->
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-label">Report a problem</span>
+                <p class="setting-desc">Tell Ben what went wrong. It goes to him with the same report as above, so he can fix it.</p>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="settings-report-problem" data-tooltip-disabled="Set up sending to Ben below first">Report a problem</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <span class="setting-label">Send problems to Ben</span>
+                <p class="setting-desc">Errors and anything that fails are sent to Ben's computer over Tailscale every few hours, so he can fix them without you having to explain. Nothing about what's working, and no passwords, email or address.</p>
+                <p class="setting-desc" id="settings-problems-status" role="status"></p>
+              </div>
+              <button type="button" class="btn-ghost btn-sm" id="settings-problems-send">Send now</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="setting-reports-url">Ben's address<span class="help-tip" tabindex="0" role="img" aria-label="Help" data-tooltip="Ben's Benhäus over Tailscale, like http://100.102.17.49:4791. Ben gives you this."></span></label>
+              </div>
+              <input type="text" id="setting-reports-url" placeholder="http://100.x.x.x:port" spellcheck="false" autocomplete="off" />
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="setting-reports-key">Key</label>
+              </div>
+              <div class="password-wrap">
+                <input type="password" id="setting-reports-key" placeholder="From Ben" autocomplete="off" spellcheck="false" title="Your key to Ben's Benhäus. Keep it private." />
+                <button type="button" class="password-toggle" data-password-toggle="setting-reports-key" aria-label="Show password" data-tooltip="Show or hide">
+                  <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-7-11-7a19.77 19.77 0 0 1 4.22-4.88"/><path d="M9.88 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a19.88 19.88 0 0 1-3.17 4"/><path d="M14.12 14.12a3 3 0 0 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                </button>
+              </div>
             </div>
           </div>
 

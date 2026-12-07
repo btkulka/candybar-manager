@@ -365,6 +365,10 @@ export type AppConfig = {
   /** Long-lived token from `claude setup-token`, for a machine where Claude Code
    *  isn't signed in. Empty uses the install's own login. Kept in secrets.json. */
   claudeOauthToken: string;
+  /** Ben's Benhäus, where problem reports go (src/lib/problemReports.ts): http://<its Tailscale address>:<the phone remote's port>. Empty sends nothing. */
+  reportsUrl: string;
+  /** The key Benhäus knows this person by (a phone remote guest's). Kept in secrets.json. */
+  reportsKey: string;
   /** Model alias for Claude jobs ('opus', 'sonnet', …); empty is Claude Code's default. */
   claudeModel: string;
   /** Find & buy has Claude pick each track's store record (falls back to the

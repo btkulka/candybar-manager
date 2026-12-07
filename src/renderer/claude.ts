@@ -7,6 +7,7 @@ import {
 } from './claudeJobs';
 import { ensureSourcingReviewButton, SPINNER_SVG } from './claudeReview';
 import { refreshIntake } from './intake';
+import { mountClaudeChat, openClaudeChat, closeClaudeChat } from './claudeChat';
 
 // Ask Claude (the round button and its chat drawer: first-run questions, the
 // chat, and Claude's settings behind the gear), the SoundCloud downloads page under Get music (its form and results),
@@ -56,26 +57,12 @@ function renderStatus(status: ClaudeStatus): void {
     if (signIn) signIn.hidden = !status.installed;
   }
 
-  for (const id of ['claude-ask-send', 'claude-sc-start']) {
+  for (const id of ['claude-sc-start']) {
     const btn = $<HTMLButtonElement>(id);
     if (btn && !btn.classList.contains('is-busy')) btn.disabled = !view.ready;
   }
 
   renderSettingsStatus(status);
-  renderFab();
-}
-
-/** The round button's badge: a spinner while Claude is answering (so closing
- *  the drawer doesn't hide that it's working), a dot when it needs setting up. */
-function renderFab(): void {
-  const fab = $('claude-fab');
-  const badge = $('claude-fab-badge');
-  if (!fab || !badge) return;
-  const needsSetup = !!lastStatus && !describeClaudeStatus(lastStatus).ready;
-  const state = askJob ? 'busy' : needsSetup ? 'setup' : '';
-  badge.hidden = !state;
-  badge.dataset.state = state;
-  fab.dataset.tooltip = askJob ? 'Claude is answering' : needsSetup ? 'Ask Claude: connect it first' : 'Ask Claude about your music';
 }
 
 async function signIn(): Promise<void> {
@@ -94,7 +81,7 @@ async function signIn(): Promise<void> {
 // ========== Settings → Claude ==========
 
 const MODEL_OPTIONS: [string, string][] = [
-  ['', 'Default (Claude Code decides)'],
+  ['', 'Default (Sonnet)'],
   ['opus', 'Opus: most careful'],
   ['sonnet', 'Sonnet: faster, uses less of your plan'],
   ['haiku', 'Haiku: fastest, uses the least'],
@@ -206,7 +193,7 @@ function mountClaudeSettings(container: HTMLElement): void {
   model.addEventListener('change', async () => {
     try {
       await window.candybar.updateConfig({ claudeModel: model.value });
-      showToast('success', 'Model saved', model.value ? `Claude jobs use ${model.selectedOptions[0]?.textContent?.split(':')[0]}.` : 'Claude jobs use Claude Code\'s default model.');
+      showToast('success', 'Model saved', model.value ? `Claude jobs use ${model.selectedOptions[0]?.textContent?.split(':')[0]}.` : 'Claude jobs use Sonnet.');
     } catch (err) {
       showToast('error', 'Couldn\'t save the model', err instanceof Error ? err.message : String(err));
     }
@@ -259,15 +246,17 @@ function syncProfileSelects(root: HTMLElement): void {
   }
 }
 
-// ========== The chat drawer ==========
+// ========== Settings and the first-run questions ==========
+// The chat itself is claude-kit's drawer (claudeChat.ts). This drawer holds
+// what's Track Lab's own: the three questions before the first chat, and
+// Claude's settings behind the chat's gear.
 
-type ChatView = 'intro' | 'chat' | 'settings';
+type SetupView = 'intro' | 'settings';
 
 /** The first-run answers; undefined until read from settings, null when the
  *  questions haven't been answered or skipped yet. */
 let profile: ClaudeProfile | null | undefined;
-let chatView: ChatView = 'chat';
-let chatReturnFocus: HTMLElement | null = null;
+let setupReturnFocus: HTMLElement | null = null;
 
 async function saveProfile(next: ClaudeProfile): Promise<boolean> {
   try {
@@ -280,55 +269,59 @@ async function saveProfile(next: ClaudeProfile): Promise<boolean> {
   }
 }
 
-function chatIsOpen(): boolean {
+async function loadProfile(): Promise<ClaudeProfile | null> {
+  if (profile === undefined) {
+    try { profile = (await window.candybar.getConfig()).claudeProfile ?? null; } catch { profile = null; }
+  }
+  return profile;
+}
+
+function setupIsOpen(): boolean {
   const drawer = $('claude-chat-drawer');
   return !!drawer && drawer.style.display !== 'none';
 }
 
-async function openChat(view?: ChatView): Promise<void> {
+function openSetup(view: SetupView): void {
   const drawer = $('claude-chat-drawer');
   const scrim = $('claude-chat-scrim');
   if (!drawer || !scrim) return;
-  if (!chatIsOpen()) chatReturnFocus = document.activeElement as HTMLElement | null;
+  if (!setupIsOpen()) setupReturnFocus = document.activeElement as HTMLElement | null;
+  closeClaudeChat(); // the chat steps aside
   scrim.style.display = '';
   drawer.style.display = 'flex';
-  $('claude-fab')?.setAttribute('aria-expanded', 'true');
-  if (profile === undefined) {
-    try { profile = (await window.candybar.getConfig()).claudeProfile ?? null; } catch { profile = null; }
-  }
-  // The questions come first, once; after that the chat (or what was asked for).
-  showChatView(!profile && view !== 'settings' ? 'intro' : view ?? 'chat');
+  document.documentElement.classList.add('claude-setup-open');
+  showSetupView(view);
   void refreshStatus();
 }
 
-function closeChat(): void {
+function closeSetup(): void {
   const drawer = $('claude-chat-drawer');
   const scrim = $('claude-chat-scrim');
-  if (!drawer || !scrim || !chatIsOpen()) return;
+  if (!drawer || !scrim || !setupIsOpen()) return;
   drawer.style.display = 'none';
   scrim.style.display = 'none';
-  $('claude-fab')?.setAttribute('aria-expanded', 'false');
-  if (chatReturnFocus?.isConnected) chatReturnFocus.focus({ preventScroll: true });
-  chatReturnFocus = null;
+  document.documentElement.classList.remove('claude-setup-open');
+  if (setupReturnFocus?.isConnected) setupReturnFocus.focus({ preventScroll: true });
+  setupReturnFocus = null;
 }
 
-function showChatView(view: ChatView): void {
-  chatView = view;
+/** Ask Claude from anywhere: the questions first, once; then the chat. */
+async function openAsk(): Promise<void> {
+  if (!await loadProfile()) return openSetup('intro');
+  closeSetup();
+  openClaudeChat();
+}
+
+function showSetupView(view: SetupView): void {
   for (const el of document.querySelectorAll<HTMLElement>('#claude-chat-drawer .claude-chat-view')) el.hidden = el.dataset.view !== view;
-  const compose = $('claude-chat-compose');
-  if (compose) compose.hidden = view !== 'chat';
-  $('claude-chat-settings')?.setAttribute('aria-pressed', String(view === 'settings'));
   const title = $('claude-chat-title');
   if (title) title.textContent = view === 'settings' ? 'Claude settings' : 'Ask Claude';
   if (view === 'settings') {
     const box = $('claude-chat-settings-view');
     if (box) mountClaudeSettings(box);
     $('claude-chat-close')?.focus({ preventScroll: true });
-  } else if (view === 'intro') {
-    renderIntro();
   } else {
-    renderAsk();
-    $<HTMLTextAreaElement>('claude-ask-input')?.focus({ preventScroll: true });
+    renderIntro();
   }
 }
 
@@ -362,10 +355,10 @@ function renderIntro(): void {
       const picked = box.querySelector<HTMLInputElement>(`input[name="claude-intro-${q.key}"]:checked`)?.value;
       if (picked) (next as Record<string, string>)[q.key] = picked;
     }
-    if (await saveProfile(next)) showChatView('chat');
+    if (await saveProfile(next)) void openAsk();
   });
   box.querySelector('#claude-intro-skip')?.addEventListener('click', async () => {
-    if (await saveProfile({ answeredAt: new Date().toISOString() })) showChatView('chat');
+    if (await saveProfile({ answeredAt: new Date().toISOString() })) void openAsk();
   });
   box.querySelector<HTMLInputElement>('input[type="radio"]')?.focus({ preventScroll: true });
 }
@@ -389,162 +382,6 @@ function renderSettingsStatus(status: ClaudeStatus): void {
       ${status.installed && !view.ready ? '<button type="button" class="btn-primary btn-sm" data-claude-action="signin">Sign in to Claude</button>' : ''}
       <button type="button" class="btn-ghost btn-sm" data-claude-action="recheck">Check again</button>
     </div>`;
-}
-
-// ========== Ask ==========
-
-type AskMessage = { who: 'you' | 'claude' | 'error'; text: string; steps?: string[] };
-const ASK_KEY = 'candybar-claude-ask';
-let askSession: string | null = null;
-let askMessages: AskMessage[] = [];
-let askJob: ClaudeJobHandle<ClaudeAskResult> | null = null;
-
-function loadAsk(): void {
-  try {
-    const saved = JSON.parse(localStorage.getItem(ASK_KEY) || 'null');
-    if (saved) {
-      askSession = saved.sessionId ?? null;
-      askMessages = Array.isArray(saved.messages) ? saved.messages : [];
-    }
-  } catch { /* nothing saved */ }
-}
-
-function saveAsk(): void {
-  try {
-    localStorage.setItem(ASK_KEY, JSON.stringify({ sessionId: askSession, messages: askMessages.slice(-50) }));
-  } catch { /* storage unavailable */ }
-}
-
-/** Claude writes light markdown: paragraphs, lists, **bold**, `code`, links. */
-function renderClaudeText(text: string): string {
-  const inline = (s: string) => escapeHtml(s)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" data-external-link>$1</a>');
-  const LIST_ITEM = /^\s*([-*•]|\d+[.)])\s+/;
-  // Within a block, runs of list lines become a list and the rest a
-  // paragraph, so "Two options:" followed by "- a" / "- b" reads right.
-  return text.trim().split(/\n{2,}/).map((block) => {
-    const out: string[] = [];
-    let run: string[] = [];
-    let runIsList = false;
-    const flush = () => {
-      if (!run.length) return;
-      if (runIsList) {
-        const tag = /^\s*\d/.test(run[0]) ? 'ol' : 'ul';
-        out.push(`<${tag}>${run.map(l => `<li>${inline(l.replace(LIST_ITEM, ''))}</li>`).join('')}</${tag}>`);
-      } else if (run.length === 1 && /^#{1,4}\s/.test(run[0])) {
-        out.push(`<p><strong>${inline(run[0].replace(/^#+\s*/, ''))}</strong></p>`);
-      } else {
-        out.push(`<p>${run.map(inline).join('<br>')}</p>`);
-      }
-      run = [];
-    };
-    for (const line of block.split('\n').filter(l => l.trim())) {
-      const isList = LIST_ITEM.test(line);
-      if (run.length && isList !== runIsList) flush();
-      runIsList = isList;
-      run.push(line);
-    }
-    flush();
-    return out.join('');
-  }).join('');
-}
-
-function stepsLine(steps: string[]): string {
-  const unique = [...new Set(steps)];
-  return unique.length ? `<span class="claude-msg-steps">Checked: ${escapeHtml(unique.join(', '))}</span>` : '';
-}
-
-function renderAsk(live?: { steps: string[]; text: string; status: string }): void {
-  const thread = $('claude-ask-thread');
-  if (!thread) return;
-  const items = askMessages.map((m) => {
-    if (m.who === 'you') return `<div class="claude-msg claude-msg--you"><span class="claude-msg-who">You</span><div class="claude-msg-body">${renderClaudeText(m.text)}</div></div>`;
-    if (m.who === 'error') return `<div class="callout callout--danger claude-msg-error" role="alert"><div class="callout-body"><strong>Claude couldn't answer</strong><p>${escapeHtml(m.text)}</p></div></div>`;
-    return `<div class="claude-msg claude-msg--claude"><span class="claude-msg-who">Claude</span><div class="claude-msg-body">${renderClaudeText(m.text)}</div>${stepsLine(m.steps ?? [])}</div>`;
-  });
-  if (live) {
-    items.push(`<div class="claude-msg claude-msg--claude is-live" aria-busy="true"><span class="claude-msg-who">Claude</span>
-      <div class="claude-msg-status">${SPINNER_SVG}<span>${escapeHtml(live.status)}</span></div>
-      ${live.text ? `<div class="claude-msg-body">${renderClaudeText(live.text)}</div>` : ''}
-      ${stepsLine(live.steps)}</div>`);
-  }
-  thread.innerHTML = items.join('');
-  thread.hidden = items.length === 0;
-  const empty = $('claude-chat-empty');
-  if (empty) empty.hidden = items.length > 0;
-  const fresh = $<HTMLButtonElement>('claude-ask-new');
-  if (fresh) fresh.hidden = askMessages.length === 0 || !!askJob;
-  thread.lastElementChild?.scrollIntoView({ block: 'nearest' });
-}
-
-function setAskBusy(busy: boolean): void {
-  const send = $<HTMLButtonElement>('claude-ask-send');
-  const input = $<HTMLTextAreaElement>('claude-ask-input');
-  if (send) {
-    send.textContent = busy ? 'Stop' : askMessages.length ? 'Ask a follow-up' : 'Ask Claude';
-    send.className = busy ? 'btn-secondary is-busy' : 'btn-primary';
-    send.disabled = !busy && !!lastStatus && !describeClaudeStatus(lastStatus).ready;
-  }
-  if (input) input.disabled = busy;
-  renderFab();
-}
-
-async function sendAsk(): Promise<void> {
-  if (askJob) {
-    askJob.cancel();
-    return;
-  }
-  const input = $<HTMLTextAreaElement>('claude-ask-input');
-  const prompt = input?.value.trim() ?? '';
-  if (!prompt) {
-    input?.focus();
-    return;
-  }
-  if (!await ensureClaudeReady()) return;
-
-  askMessages.push({ who: 'you', text: prompt });
-  if (input) input.value = '';
-  const live = { steps: [] as string[], text: '', status: 'Starting Claude…' };
-  renderAsk(live);
-  setAskBusy(true);
-  try {
-    askJob = await startClaudeJob<ClaudeAskResult>('claude-ask', { prompt, sessionId: askSession ?? undefined }, {
-      onLog: (e: JobLogEntry) => {
-        if (e.stream === 'stdout') live.text = e.text;
-        else if (e.stream === 'status' && e.text.startsWith('→ ')) {
-          live.steps.push(e.text.slice(2));
-          live.status = `Using ${e.text.slice(2)}…`;
-        } else if (e.stream === 'status') live.status = 'Thinking…';
-        renderAsk(live);
-      },
-    });
-    const result = await askJob.result;
-    askSession = result.sessionId ?? askSession;
-    askMessages.push({ who: 'claude', text: result.text || live.text || 'Done.', steps: live.steps });
-  } catch (err) {
-    if (err instanceof ClaudeJobError && err.cancelled) {
-      askMessages.push({ who: 'error', text: 'Stopped before Claude finished.' });
-    } else {
-      askMessages.push({ who: 'error', text: err instanceof Error ? err.message : String(err) });
-    }
-  } finally {
-    askJob = null;
-    saveAsk();
-    setAskBusy(false);
-    renderAsk();
-  }
-}
-
-function newConversation(): void {
-  if (askJob) return;
-  askSession = null;
-  askMessages = [];
-  saveAsk();
-  setAskBusy(false);
-  renderAsk();
-  $('claude-ask-input')?.focus();
 }
 
 // ========== SoundCloud free downloads ==========
@@ -825,24 +662,6 @@ function ensureInjected(): void {
 export function initClaude(): void {
   window.addEventListener('claude-status-changed', (e) => renderStatus((e as CustomEvent<ClaudeStatus>).detail));
 
-  loadAsk();
-  renderAsk();
-  setAskBusy(false);
-  $('claude-ask-send')?.addEventListener('click', () => void sendAsk());
-  $('claude-ask-new')?.addEventListener('click', newConversation);
-  $<HTMLTextAreaElement>('claude-ask-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      void sendAsk();
-    }
-  });
-  $('claude-ask-thread')?.addEventListener('click', (e) => {
-    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-external-link]');
-    if (!link) return;
-    e.preventDefault();
-    void window.candybar.openExternal(link.href);
-  });
-
   try { scLast = JSON.parse(localStorage.getItem(SC_KEY) || 'null'); } catch { scLast = null; }
   renderScResult();
   setScBusy(false);
@@ -869,33 +688,36 @@ export function initClaude(): void {
     if (email && !email.value) email.value = config.gateEmail ?? '';
   }).catch(() => {});
 
-  // Ask Claude: the round button, the drawer, and anything that opens it
-  // (data-claude-open="settings", or the claude-chat:open event from jobs that
-  // find Claude isn't set up).
-  $('claude-fab')?.addEventListener('click', () => (chatIsOpen() ? closeChat() : void openChat()));
-  $('claude-chat-close')?.addEventListener('click', closeChat);
-  $('claude-chat-scrim')?.addEventListener('click', closeChat);
-  $('claude-chat-settings')?.addEventListener('click', () => {
-    if (chatView === 'settings') showChatView(profile ? 'chat' : 'intro');
-    else showChatView('settings');
+  // Ask Claude: claude-kit's corner button and drawer (claudeChat.ts), and
+  // anything that opens it: data-claude-open ("settings" for Claude's
+  // settings), or the claude-chat:open event from jobs that find Claude
+  // isn't set up.
+  mountClaudeChat({
+    beforeOpen: async () => {
+      if (await loadProfile()) return true;
+      openSetup('intro');
+      return false;
+    },
+    openSettings: () => openSetup('settings'),
+    signIn,
   });
+  $('claude-chat-close')?.addEventListener('click', closeSetup);
+  $('claude-chat-scrim')?.addEventListener('click', closeSetup);
   document.addEventListener('click', (e) => {
     const opener = (e.target as HTMLElement).closest<HTMLElement>('[data-claude-open]');
-    if (opener) void openChat((opener.dataset.claudeOpen || undefined) as ChatView | undefined);
+    if (!opener) return;
+    if (opener.dataset.claudeOpen === 'settings') openSetup('settings');
+    else void openAsk();
   });
-  document.addEventListener('claude-chat:open', (e) => void openChat((e as CustomEvent<{ view?: ChatView }>).detail?.view));
+  document.addEventListener('claude-chat:open', (e) => {
+    if ((e as CustomEvent<{ view?: string }>).detail?.view === 'settings') openSetup('settings');
+    else void openAsk();
+  });
   document.addEventListener('keydown', (e) => {
     // Only when nothing sits above the drawer (a confirm dialog, the tag editor).
-    if (e.key !== 'Escape' || !chatIsOpen()) return;
+    if (e.key !== 'Escape' || !setupIsOpen()) return;
     const covered = [...document.querySelectorAll<HTMLElement>('.modal-overlay, .drawer-overlay')].some((el) => getComputedStyle(el).display !== 'none');
-    if (!covered) closeChat();
-  });
-  $('claude-chat-view')?.addEventListener('click', (e) => {
-    const example = (e.target as HTMLElement).closest<HTMLElement>('[data-claude-example]');
-    const input = $<HTMLTextAreaElement>('claude-ask-input');
-    if (!example || !input || input.disabled) return;
-    input.value = example.textContent?.trim() ?? '';
-    input.focus();
+    if (!covered) closeSetup();
   });
 
   ensureTagEditorButton();

@@ -25,6 +25,7 @@ import { initTour, offerTour } from './renderer/tour';
 import { initSetupWizard, startFirstRunSetup, refreshSetupBadge } from './renderer/setupWizard';
 import { initUpgrade } from './renderer/upgrade';
 import { initClaude } from './renderer/claude';
+import { initProblemReports } from './renderer/problemReports';
 import { initUpdates } from './renderer/updates';
 import { initProfiles } from './renderer/profiles';
 import { initIntake } from './renderer/intake';
@@ -187,6 +188,7 @@ function initApp() {
   safeInit('initTour', initTour);
   safeInit('initSetupWizard', initSetupWizard);
   safeInit('initClaude', initClaude);
+  safeInit('initProblemReports', initProblemReports);
   safeInit('applyHowSteps', () => applyHowSteps());
   safeInit('initConnections', initConnections);
   safeInit('initUpdates', initUpdates);

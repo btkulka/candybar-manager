@@ -29,7 +29,8 @@ README.md or tests) needs no release. Say so when pushing.
 Ben's shared packages are linked from `../packages` as **devDependencies**:
 `@btkulka/media-kit` (ffmpeg, ffprobe, yt-dlp), `@btkulka/proc-kit` (media-kit's
 process helpers), `@btkulka/spotify-client`, `@btkulka/soundcloud-client`,
-`@btkulka/ableton-als` and `@btkulka/electron-kit`. electron-vite inlines
+`@btkulka/ableton-als`, `@btkulka/electron-kit` and `@btkulka/claude-kit` (Ask
+Claude's chat; it needs `@btkulka/chat-blocks` built first). electron-vite inlines
 devDependencies into `dist/main` (`externalizeDepsPlugin` leaves only
 `dependencies` as require()s), and the checkout scripts (`splice-recover.mjs`,
 `yt-vocal-split.mjs` with `lib/youtubeDl.mjs`, `apply-xml-matches.mjs`,
@@ -49,3 +50,14 @@ fails with "dependency path is undefined" on media-kit's proc-kit). That's why
 previews, playlist, soundcloud) keep their own ffmpeg, Spotify and SoundCloud
 code. `npx tsc -p tsconfig.mcp.json --noEmit --listFiles | grep btkulka` must
 print nothing.
+
+## Problem reports (Kourtney's Mac)
+
+`src/lib/problemReports.ts` keeps the log's errors, crashes, failed operations
+(opLog's `onOpFailed`) and Report a problem (Settings, Folders & general) in
+the profile's `problem-reports/outbox.json`, scrubbed, and posts them to Ben's
+Benhäus (`POST /api/reports` on its phone remote, a guest's key as the bearer) every
+few hours, a report at once. Settings holds the address (`reportsUrl`) and key
+(`reportsKey`, in secrets.json). On Ben's side they're Benhäus's `reports` MCP
+tool (`summary`, `list`, `get`, `done`): read them there before fixing what
+broke for her, and mark them done once the fix ships.

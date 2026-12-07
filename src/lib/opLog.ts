@@ -248,6 +248,16 @@ function pruneOldDays(logDir: string, retainDays: number): void {
 
 type Kind = keyof typeof LIMITS;
 
+/** An operation that ended in an error, for problemReports.ts (the outbox Kourtney's reports go out from). */
+export type FailedOp = { id: string; name: string; source: OpSource; args?: unknown; error: string; ms: number };
+const failListeners = new Set<(op: FailedOp) => void>();
+
+/** Hear of every operation that ends in an error. Returns the way to stop. */
+export function onOpFailed(fn: (op: FailedOp) => void): () => void {
+  failListeners.add(fn);
+  return () => { failListeners.delete(fn); };
+}
+
 export class Op {
   readonly id: string;
   readonly name: string;
@@ -260,6 +270,7 @@ export class Op {
   private readonly lastProgress = new Map<string, { at: number; pending?: unknown; hasPending: boolean }>();
   /** A quiet operation holds its events until it proves worth keeping. */
   private held: Record<string, unknown>[] | null;
+  private readonly args: unknown;
 
   constructor(name: string, info: StartInfo, quiet: boolean) {
     this.id = `${proc}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
@@ -268,9 +279,10 @@ export class Op {
     this.source = info.source ?? running?.source ?? 'app';
     this.parent = info.parent ?? running?.id;
     this.held = quiet ? [] : null;
+    this.args = info.args === undefined ? undefined : summarize(info.args);
     this.emit({
       ev: 'start', name, source: this.source,
-      args: info.args === undefined ? undefined : summarize(info.args),
+      args: this.args,
       parent: this.parent, ...(info.meta ? { meta: summarize(info.meta) } : {}),
       proc, pid: process.pid,
     });
@@ -351,6 +363,12 @@ export class Op {
       ...(done.error === undefined ? {} : { error: errorText(done.error) }),
       ...(dropped ? { dropped } : {}),
     });
+    if (outcome === 'error') {
+      const failed: FailedOp = { id: this.id, name: this.name, source: this.source, args: this.args, error: errorText(done.error ?? 'failed'), ms };
+      for (const fn of failListeners) {
+        try { fn(failed); } catch { /* a listener never breaks the operation */ }
+      }
+    }
   }
 }
 

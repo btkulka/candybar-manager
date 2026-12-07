@@ -37,6 +37,9 @@ files:
   - "!**/*.{test,spec}.{js,mjs,ts}"
   - "!**/__pycache__/**"
   - "!node_modules/ffprobe-static/bin/{linux,win32}/**"
+  # The Agent SDK's own Claude Code binaries (~200 MB a platform): Ask Claude
+  # runs the person's installed Claude Code (src/lib/claude/chatHost.ts).
+  - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
 
 # Swaps in the right ffmpeg/ffprobe for each architecture.
 afterPack: scripts/after-pack.cjs

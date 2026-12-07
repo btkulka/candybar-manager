@@ -1,6 +1,7 @@
 // First: picks the profile (and so the data folder) before anything reads it.
 import { PROFILES_ROOT, GOT_SINGLE_INSTANCE_LOCK, currentProfile, dataDir, setCurrentProfile } from './lib/profileBoot';
 import log, { createScopedLogger, enableFileLog } from './lib/logger';
+import { format } from 'util';
 import { app, BrowserWindow, webContents, ipcMain, dialog, nativeImage, Tray, Menu, protocol, net, shell, session, type OpenDialogOptions } from 'electron';
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +11,7 @@ import os from 'os';
 import { scrubForReport } from './lib/supportReport';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import { initOpLog, getOpLogDir, currentOp, withOp, startOp, runInOp, recordEvent, flushOpLog, flushOpLogSync, type Op, type OpSource } from './lib/opLog';
+import { initOpLog, getOpLogDir, currentOp, onOpFailed, withOp, startOp, runInOp, recordEvent, flushOpLog, flushOpLogSync, type Op, type OpSource } from './lib/opLog';
 import { createIpcRegistry } from './lib/ipcOps';
 import { windowOnlyReason } from './lib/mcpParity';
 import { startWebHost, stopWebHost, pushToWeb, isWebOnlyLaunch } from './lib/webHost';
@@ -53,6 +54,8 @@ const QUIET_CHANNELS: ReadonlySet<string> = new Set([
   'restore-list-volumes', 'diagnose-aiff-header',
   // Runs on every pause in typing in Find and buy's search box.
   'spotify-search',
+  // The Ask Claude chat (claude-kit): its state, images and messages.
+  ...Object.values(claudeChatChannels()),
 ]);
 
 // Every IPC handler goes through here: recorded in the operations log, and
@@ -142,6 +145,9 @@ import { listUsbVolumes } from './lib/usbHealthScan';
 import { normalizeForComparison, stringSimilarity } from './lib/stringUtils';
 import { initJobQueue, getJobManager } from './lib/jobQueue';
 import { getClaudeStatus, openClaudeLogin } from './lib/claude/claudeCode';
+import { startChatHost, refreshChatSettings, endChatHost, type ChatSettings } from './lib/claude/chatHost';
+import { channels as claudeChatChannels } from '@btkulka/claude-kit/electron/main';
+import { initProblemReports, noteProblem, reportProblem, problemReportsStatus, sendProblems, stopProblemReports, PROBLEM_LOG_SCOPE } from './lib/problemReports';
 import { AUTOPOPULATE_CONCURRENCY, AUDIO_EXTENSIONS } from './lib/constants';
 import { initDatabase, closeDatabase, ignoreTrack, unignoreTrack, getIgnoredTracks, getIgnoredTrackKeys, dismissDuplicate, getDismissedDuplicateKeys, makeDuplicatePairKey, dismissHealthIssue, undismissHealthIssue, getDismissedIssues, markTrackAutopopulated, getAutopopulatedPaths, recordDeletedTrack, updateDownloadedTrackPath, getDatabase, saveLibraryLink, removeLibraryLink, listLibraryLinks } from './lib/db';
 import { listSavedSources, saveSavedSource, renameSavedSource, removeSavedSource } from './lib/db';
@@ -889,6 +895,50 @@ async function openProfileData(): Promise<void> {
   });
   recordJobOps();
   mainLog.info('Job queue initialized');
+
+  // Ask Claude, the chat drawer (src/lib/claude/chatHost.ts).
+  startChatHost({
+    appRoot: app.getAppPath(),
+    dataDir: dataDir(),
+    version: app.getVersion(),
+    storeBridgePath: STORE_BRIDGE_PATH,
+    runtimeDir: path.join(dataDir(), 'runtime'),
+    scratchDir: path.join(dataDir(), 'claude-scratch'),
+    readSettings: readChatSettings,
+    handle: handleIpc,
+    send: (channel, payload) => {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send(channel, payload);
+      pushToWeb(channel, payload);
+    },
+    electron: { BrowserWindow, dialog, app, nativeImage },
+  });
+
+  // Problem reports to Ben's Benhäus (src/lib/problemReports.ts): the log's
+  // errors, crashes and failed operations, and Report a problem.
+  initProblemReports({
+    dir: path.join(dataDir(), 'problem-reports'),
+    version: app.getVersion(),
+    target: async () => {
+      const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
+      return config.reportsUrl && config.reportsKey ? { url: config.reportsUrl, key: config.reportsKey } : null;
+    },
+    changed: (status) => {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send('problem-reports:changed', status);
+      pushToWeb('problem-reports:changed', status);
+    },
+  });
+  log.transports.problems = Object.assign(
+    (message: import('electron-log').LogMessage) => {
+      if (message.scope === PROBLEM_LOG_SCOPE) return; // its own trouble sending would loop
+      const text = format(...message.data);
+      noteProblem(/^(Uncaught exception|Unhandled rejection)/.test(text) ? 'crash' : 'error', text, {
+        source: message.scope || 'main',
+        ...(currentOp() ? { context: { op: currentOp()!.name } } : {}),
+      });
+    },
+    { level: 'error' as const, transforms: [] }
+  );
+  onOpFailed((op) => noteProblem('failed-op', `${op.name} failed: ${op.error}`, { source: op.source, context: { op: op.id, ms: op.ms, ...(op.args === undefined ? {} : { args: op.args }) } }));
 }
 
 let startupFailed = false;
@@ -918,6 +968,8 @@ app.on('will-quit', (event) => {
   mainLog.info('App will quit, cleaning up...');
   recordEvent('app:quit', { source: 'app', args: { stillRunning: describeRunningWork() } });
   event.preventDefault();
+  endChatHost();
+  stopProblemReports();
   closeStorePanel();
   void stopStoreBridge?.(); // no new store requests from Claude or the CLI
   void stopWebHost(); // nor from the web app's pages
@@ -1690,7 +1742,20 @@ function mutateConfig(mutate: (current: AppConfig) => AppConfig): Promise<AppCon
     return writeConfig(CONFIG_PATH, mutate(current));
   });
   configWriteChain = run.catch(() => {}); // keep the chain alive across failures
+  // The chat reads its model, token and About you from here.
+  void run.then(() => refreshChatSettings({ readSettings: readChatSettings }), () => {});
   return run;
+}
+
+async function readChatSettings(): Promise<ChatSettings> {
+  const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
+  return {
+    oauthToken: config.claudeOauthToken ?? '',
+    model: config.claudeModel ?? '',
+    profile: config.claudeProfile ?? null,
+    libraryRoot: config.libraryRoot || DEFAULT_LIBRARY_ROOT,
+    organizeSourceDir: config.organizeSourceDir ?? '',
+  };
 }
 
 handleIpc('set-config', async (_event, config: AppConfig) => {
@@ -3814,8 +3879,9 @@ handleIpc('lossless-upgrade:use-link', async (_event, { rbId, url }: { rbId: str
 // secret values are redacted as they're written), and the last checks'
 // results (the renderer hands over its saved pages). Never secrets.json,
 // candybar.db or any music.
-handleIpc('support:save-report', async (_event, { pages }: { pages?: Record<string, string | null> }) => {
-  try {
+/** The report's zip, made in `zipDir`: the Desktop for Save a report, a temp folder for one sent to Ben (problemReports.ts). */
+async function writeSupportZip(pages: Record<string, string | null> | undefined, zipDir: string): Promise<string> {
+  {
     const userData = dataDir();
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const dir = path.join(app.getPath('temp'), `Track Lab report ${stamp}`);
@@ -3847,7 +3913,7 @@ handleIpc('support:save-report', async (_event, { pages }: { pages?: Record<stri
     for (const f of ['upgrade-free-rows.json', 'upgrade-free-links.json', 'sourcing-free-rows.json']) await copyIfThere(path.join(userData, f), path.join(dir, f));
 
     const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
-    const shareable = Object.fromEntries(Object.entries(config).filter(([k]) => !/^(gate(Email|FirstName|LastName|AddressLine1|City|Region|Postcode)|spotifyClient(Id|Secret)|claudeOauthToken)$/.test(k)));
+    const shareable = Object.fromEntries(Object.entries(config).filter(([k]) => !/^(gate(Email|FirstName|LastName|AddressLine1|City|Region|Postcode)|spotifyClient(Id|Secret)|claudeOauthToken|reportsKey)$/.test(k)));
     const claude = await getClaudeStatus(config.claudeOauthToken || undefined).catch(() => null);
     await fs.promises.writeFile(path.join(dir, 'about.json'), JSON.stringify({
       version: app.getVersion(), platform: process.platform, arch: process.arch, os: os.release(),
@@ -3858,10 +3924,31 @@ handleIpc('support:save-report', async (_event, { pages }: { pages?: Record<stri
     }, null, 2));
     if (pages) await fs.promises.writeFile(path.join(dir, 'pages.json'), scrubForReport(JSON.stringify(pages)));
 
-    const zip = path.join(app.getPath('desktop'), `Track Lab report ${stamp}.zip`);
+    const zip = path.join(zipDir, `Track Lab report ${stamp}.zip`);
     await new Promise<void>((resolve, reject) => execFile('ditto', ['-c', '-k', '--keepParent', dir, zip], (err) => (err ? reject(err) : resolve())));
     await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
-    return { success: true, path: zip };
+    return zip;
+  }
+}
+
+// ---------- Problem reports (src/lib/problemReports.ts) ----------
+handleIpc('problem-reports:status', async () => problemReportsStatus());
+handleIpc('problem-reports:send-now', async () => {
+  await sendProblems();
+  return problemReportsStatus();
+});
+handleIpc('problem-reports:report', async (_event, { message, pages }: { message?: string; pages?: Record<string, string | null> }) => {
+  // The support report's zip goes with it; on a Mac without ditto (a dev checkout elsewhere), just the words.
+  const zip = await writeSupportZip(pages, app.getPath('temp')).catch((err) => {
+    mainLog.warn('No support report for the problem report:', err);
+    return null;
+  });
+  return reportProblem(String(message ?? ''), zip);
+});
+
+handleIpc('support:save-report', async (_event, { pages }: { pages?: Record<string, string | null> }) => {
+  try {
+    return { success: true, path: await writeSupportZip(pages, app.getPath('desktop')) };
   } catch (error) {
     mainLog.error('IPC support:save-report failed:', error);
     return { success: false, error: error instanceof Error ? error.message : "Couldn't save the report" };
@@ -5205,6 +5292,7 @@ handleIpc('job-wait', async (_event, { jobId }: { jobId: string }) => {
 handleIpc('claude-status', async () => {
   try {
     const config = await readConfig(CONFIG_PATH, CONFIG_DEFAULTS_PATH);
+    void refreshChatSettings({ readSettings: readChatSettings }); // a new install or sign-in reaches the chat too
     return await getClaudeStatus(config.claudeOauthToken || undefined);
   } catch (error) {
     mainLog.error('IPC claude-status failed:', error);

@@ -105,6 +105,10 @@ export const PARITY: Record<string, readonly string[] | string> = {
   'lossless-upgrade:fetch-free-stop': ['lossless_upgrade'],
   'lossless-upgrade:use-link': ['lossless_upgrade'],
   'lossless-upgrade:forget-link': ['lossless_upgrade'],
+  // Problem reports (problemReports.ts): what went wrong goes to Ben's Benhäus, where Claude reads it (its reports tool).
+  'problem-reports:status': I("the Help settings' line about what's waiting to go to Ben; over MCP, app_logs and list_operations have the problems themselves"),
+  'problem-reports:send-now': I("sending the waiting problems to Ben's Benhäus, which happens by itself every few hours"),
+  'problem-reports:report': W("the person's own words about what went wrong"),
   'support:save-report': I('a file for a person to send; over MCP, Claude reads the logs itself (app_logs, list_operations)'),
   'lossless-upgrade:apply-claude': I('applies the verdicts of Claude\'s own upgrade check; over MCP, Claude is the one checking and uses use_link'),
   'library-sourcing:resolve-pick': I('applies a ref from Claude\'s own Find & buy review; over MCP, Claude searches with search_store_catalog itself'),
@@ -190,6 +194,8 @@ export const PARITY: Record<string, readonly string[] | string> = {
 /** Why an action can't run outside the window, or null when it can. Unknown
  *  actions return null; the registry refuses those itself. */
 export function windowOnlyReason(channel: string): string | null {
+  // The Ask Claude chat (claude-kit's channels, src/lib/claude/chatHost.ts): Claude doesn't drive its own chat.
+  if (channel.startsWith('claude:')) return 'the Ask Claude chat itself';
   const entry = PARITY[channel];
   return typeof entry === 'string' && entry.startsWith('window-only: ') ? entry.slice('window-only: '.length) : null;
 }

@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { claudeBridge } from '@btkulka/claude-kit/electron/preload';
 import type {
   AppConfig,
   SoundCloudSignIn,
@@ -33,6 +34,7 @@ import type {
   TrackLabProfile,
   SpotifySignIn
 } from './types';
+import type { ProblemReportsStatus } from './lib/problemReports';
 
 /**
  * Subscribe to a main → renderer channel. Every `on*` below returns its own
@@ -348,6 +350,12 @@ contextBridge.exposeInMainWorld('candybar', {
   upgradeForgetLink: (rbId: string): Promise<{ success: boolean; forgotten?: boolean; error?: string }> =>
     ipcRenderer.invoke('lossless-upgrade:forget-link', { rbId }),
   // Settings → Save a report: one zip on the Desktop to send when something doesn't work.
+  // Problem reports to Ben's Benhäus (src/lib/problemReports.ts)
+  problemReportsStatus: (): Promise<ProblemReportsStatus> => ipcRenderer.invoke('problem-reports:status'),
+  problemReportsSendNow: (): Promise<ProblemReportsStatus> => ipcRenderer.invoke('problem-reports:send-now'),
+  reportProblem: (message: string, pages: Record<string, string | null>): Promise<ProblemReportsStatus> =>
+    ipcRenderer.invoke('problem-reports:report', { message, pages }),
+  onProblemReportsChanged: (callback: (status: ProblemReportsStatus) => void): (() => void) => subscribe('problem-reports:changed', callback),
   supportSaveReport: (pages: Record<string, string | null>): Promise<{ success: boolean; path?: string; error?: string }> =>
     ipcRenderer.invoke('support:save-report', { pages }),
   // "Check with Claude": apply the verdicts that change a row (free links, store refs).
@@ -571,3 +579,10 @@ contextBridge.exposeInMainWorld('candybar', {
     ) => void,
   ): (() => void) => subscribe('splice-progress', callback),
 });
+
+// Ask Claude, the chat drawer (@btkulka/claude-kit; main's src/lib/claude/chatHost.ts).
+// A dropped file goes by its path in the window; the web app uploads its bytes.
+contextBridge.exposeInMainWorld('claude', claudeBridge(ipcRenderer, {
+  saveDialog: !onWeb,
+  pathFor: onWeb ? undefined : (file) => webUtils?.getPathForFile(file as File) || undefined,
+}));

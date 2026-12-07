@@ -43,7 +43,8 @@ jobs:
         working-directory: packages
         run: |
           npm ci
-          npm run build -w @btkulka/proc-kit
+          npm run build -w @btkulka/proc-kit -w @btkulka/chat-blocks
+          npm run build -w @btkulka/claude-kit
           npm run build -w @btkulka/media-kit -w @btkulka/electron-kit -w @btkulka/ableton-als -w @btkulka/spotify-client -w @btkulka/soundcloud-client
 
       - name: Install

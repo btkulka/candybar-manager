@@ -66,7 +66,7 @@ export function trackLabSkills(deps: Pick<ClaudeJobDeps, 'appRoot' | 'runtimeDir
 }
 
 /** candybar-audio-tools tools that only read: library checks, store searches, tags, history. */
-const READ_TOOLS = candybarTools(
+export const READ_TOOLS = candybarTools(
   'check_library_for_tracks', 'search_beatport', 'search_qobuz', 'get_metadata',
   'check_health', 'compare_quality', 'list_purchases', 'sourcing_history',
 );
@@ -81,7 +81,7 @@ const PROFILE_ENV_KEYS = ['CANDYBAR_PROFILES_ROOT', 'CANDYBAR_PROFILE', 'CANDYBA
 /** The app's MCP server for a session, with the store bridge pointed at this
  *  app and the profile this app is running, so the job's tools read and write
  *  that profile's files (an MCP server isn't sure to inherit the environment). */
-function appMcpServer(deps: ClaudeJobDeps): McpServerConfig | null {
+export function appMcpServer(deps: Pick<ClaudeJobDeps, 'appRoot' | 'storeBridgePath'>): McpServerConfig | null {
   const server = candybarMcpServer(deps.appRoot);
   if (!server) return null;
   const profileEnv: Record<string, string> = {};
@@ -104,6 +104,9 @@ type JobRunOptions = Omit<ClaudeRunOptions, 'cwd' | 'signal' | 'onEvent' | 'oaut
 };
 
 /** Run a session for a job: its progress, text and tool calls go to the job's log. */
+/** When Settings' Model is left on Default: reviewing tracks and tags needs care, not Opus. */
+export const DEFAULT_JOB_MODEL = 'sonnet';
+
 async function runForJob(ctx: JobContext<unknown>, deps: ClaudeJobDeps, opts: JobRunOptions): Promise<ClaudeRunResult> {
   const { mcp, model, cwd, signal, label, quiet, ...run } = opts;
   const settings = await deps.getSettings();
@@ -119,7 +122,7 @@ async function runForJob(ctx: JobContext<unknown>, deps: ClaudeJobDeps, opts: Jo
   const result = await runClaudeCode({
     ...run,
     cwd: cwd ?? deps.appRoot,
-    model: model || settings.model || undefined,
+    model: model || settings.model || DEFAULT_JOB_MODEL,
     oauthToken: settings.oauthToken || undefined,
     mcpServers,
     signal: signal ?? ctx.signal,

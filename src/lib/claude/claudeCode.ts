@@ -104,7 +104,7 @@ let shellPath: Promise<string[]> | null = null;
 /** PATH from the user's login shell. An app opened from the Dock gets launchd's
  *  bare PATH, which misses Homebrew, nvm and ~/.local/bin, where `claude` and
  *  the `node` it runs on usually live. */
-function loginShellPath(): Promise<string[]> {
+export function loginShellPath(): Promise<string[]> {
   if (process.platform === 'win32') return Promise.resolve([]);
   shellPath ??= new Promise((resolve) => {
     const shell = process.env.SHELL || '/bin/zsh';

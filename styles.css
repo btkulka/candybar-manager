@@ -1223,6 +1223,9 @@ body:not(.show-advanced) [data-advanced] { display: none !important; }
 
 /* ===== Confirm dialog (src/renderer/confirmDialog.ts) ===== */
 .confirm-overlay { z-index: 1000; }
+/* Report a problem opens from Settings, so it sits over it like a confirm. */
+#report-problem-modal { z-index: 1000; }
+#report-problem-text { width: 100%; min-height: 110px; resize: vertical; font: inherit; line-height: var(--lh-normal); }
 .confirm-dialog { max-width: 460px; }
 .confirm-body {
   display: flex;
