@@ -2,7 +2,8 @@
 import { PROFILES_ROOT, GOT_SINGLE_INSTANCE_LOCK, currentProfile, dataDir, setCurrentProfile } from './lib/profileBoot';
 import log, { createScopedLogger, enableFileLog } from './lib/logger';
 import { format } from 'util';
-import { app, BrowserWindow, webContents, ipcMain, dialog, nativeImage, Tray, Menu, protocol, net, shell, session, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, webContents, ipcMain, dialog, nativeImage, Tray, Menu, protocol, net, shell, session, type OpenDialogOptions, type MenuItemConstructorOptions } from 'electron';
+import { createTray, type TrayHandle } from '@btkulka/electron-kit/main';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -244,16 +245,7 @@ function resolveIconPath() {
   return candidates.find((candidate) => fs.existsSync(candidate));
 }
 
-function resolveTrayIconPath() {
-  const candidates = [
-    path.join(app.getAppPath(), 'assets', 'tray-icon.png'),
-    path.join(__dirname, '..', '..', 'assets', 'tray-icon.png') // Dev mode fallback
-  ];
-
-  return candidates.find((candidate) => fs.existsSync(candidate));
-}
-
-let tray: Tray | null = null;
+let tray: TrayHandle | null = null;
 
 /** Send to a renderer that may be gone. Long jobs keep running after the window
  *  closes (macOS keeps the app alive) or reloads, and a send to destroyed
@@ -718,44 +710,29 @@ app.whenReady().then(async () => {
     if (!icon.isEmpty()) app.dock.setIcon(icon);
   }
 
-  // Create tray icon
-  const trayIconPath = resolveTrayIconPath();
-  if (trayIconPath) {
-    const trayIcon = nativeImage.createFromPath(trayIconPath);
-    if (!trayIcon.isEmpty()) {
-      tray = new Tray(trayIcon);
-      tray.setToolTip('Track Lab');
-
-      const contextMenu = Menu.buildFromTemplate([
-        {
-          label: 'Show Track Lab',
-          click: () => {
-            const win = getMainWindow();
-            if (win) {
-              win.show();
-              win.focus();
-            } else {
-              createWindow();
-            }
-          }
-        },
-        { type: 'separator' },
-        { label: 'Quit', click: () => app.quit() }
-      ]);
-      tray.setContextMenu(contextMenu);
-
-      // Click on tray icon shows the window, recreating it if it was closed
-      tray.on('click', () => {
-        const win = getMainWindow();
-        if (win) {
-          win.show();
-          win.focus();
-        } else {
-          createWindow();
-        }
-      });
+  // Create tray icon. Click or "Show Track Lab" shows the window, recreating it if it was closed
+  const showFromTray = () => {
+    const win = getMainWindow();
+    if (win) {
+      win.show();
+      win.focus();
+    } else {
+      createWindow();
     }
-  }
+  };
+  tray = createTray({ Tray, Menu, nativeImage }, {
+    icon: [
+      path.join(app.getAppPath(), 'assets', 'tray-icon.png'),
+      path.join(__dirname, '..', '..', 'assets', 'tray-icon.png') // Dev mode fallback
+    ],
+    tooltip: 'Track Lab',
+    menu: (): MenuItemConstructorOptions[] => [
+      { label: 'Show Track Lab', click: showFromTray },
+      { type: 'separator' },
+      { label: 'Quit', click: () => app.quit() }
+    ],
+    onClick: showFromTray
+  });
 
   mainLog.info('App ready, initializing...');
   applyPermissionPolicy(session.defaultSession);
