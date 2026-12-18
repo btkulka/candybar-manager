@@ -40,3 +40,6 @@ release/
 
 # The skill's evals name Ben's own (some private) playlists: kept on his machine only.
 claude-plugin/skills/*/evals/
+
+# Python bytecode from the rekordbox helpers
+__pycache__/
