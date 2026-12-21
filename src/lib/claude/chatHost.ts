@@ -18,6 +18,8 @@
 import fs from 'fs';
 import path from 'path';
 import type { BrowserWindow as BrowserWindowType, Dialog, App, IpcMain, nativeImage as NativeImageStatic } from 'electron';
+import { codexAgent } from '@btkulka/chatgpt-kit';
+import { selectedBenhausAi } from '@btkulka/benhaus-client';
 import { ChatHost } from '@btkulka/claude-kit/host';
 import { attachIpc, nativeImageTools } from '@btkulka/claude-kit/electron/main';
 import type { IpcHandler } from '../ipcOps';
@@ -81,6 +83,8 @@ export function startChatHost(deps: ChatHostDeps): ChatHost {
   const existing = (...dirs: string[]) => dirs.filter((d) => d && fs.existsSync(d));
 
   host = new ChatHost({
+    agents: [codexAgent({ instructions: CHAT_SYSTEM_PROMPT })],
+    preferredAgent: selectedBenhausAi,
     sdk: () => import('@anthropic-ai/claude-agent-sdk'),
     dataDir: path.join(deps.dataDir, 'claude-chat'),
     app: `track-lab/${deps.version}`,

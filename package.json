@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@btkulka/benhaus-client": "file:../packages/benhaus-client",
+    "@btkulka/chatgpt-kit": "file:../packages/chatgpt-kit",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "better-sqlite3": "^12.6.2",
     "csv-parse": "^5.5.6",
